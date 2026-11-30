@@ -6,6 +6,24 @@ Every change to how an amount is calculated is listed under **Billing rules** so
 
 ---
 
+## [3.37.0] – 2026-11-30 – Display: themes and text size for every visitor, without signing in
+
+### Added
+- **Display** button in the header of the public page and the accounts page (on phones a ◐ icon next to *Menu*; on computers *◐ Display* at the end of the menu). It opens a small panel:
+  - **Theme:** *Automatic* (follows the phone or computer, light or dark — as before), *Light* (society blue on white), *Dark*, *Warm paper* (soft cream), *Green*, *High contrast* (black on white, strong outlines).
+  - **Text size:** *Normal*, *Large* (+12.5 %), *Larger* (+25 %) — the whole page scales.
+  - The choice is kept on that phone or computer (browser storage); no sign-in, nothing saved online. It applies to both pages and is set before the page is drawn, so there is no flash of the other colours. On phones the browser bar takes the theme's colour. *Automatic* changes with the phone's own light / dark setting.
+- Printed bills, receipts and notices are not themed.
+- New `assets/js/theme.js`; a one-line start-up script in the head of `index.html` and `admin.html`; theme colours and the panel in `style.css`; dark-mode rules in `style.css` and `admin.css` now follow the chosen theme (`data-scheme`), with the device setting as before when no choice was made.
+
+### Notes
+- Android app: the website is inside the app, so the Display button reaches app users with the next app build.
+
+### Tested
+- New suite t337 (19 checks): button beside *Menu* on a phone and at the end of the menu on a computer; panel with six themes and three sizes inside a phone screen; each theme's colours and the browser bar colour; kept after reload; text sizes 16 / 18 / 20 px and back; *Automatic* following the phone as it changes; Esc and tapping outside close it; *Menu* still works; the accounts page uses the same choice; printed bills untouched. All earlier suites pass.
+
+---
+
 ## [3.36.0] – 2026-11-28 – Sort any table by clicking a column heading
 
 ### Added

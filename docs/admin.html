@@ -11,6 +11,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/admin.css">
+  <script>try { var t = localStorage.getItem('siteTheme') || 'auto', x = localStorage.getItem('siteText'), d = document.documentElement; d.dataset.theme = t; d.dataset.scheme = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'; if (x) d.dataset.text = x; } catch (e) {}</script>
+  <script type="module" src="assets/js/theme.js"></script>
 </head>
 <body class="admin">
   <div id="offline-banner" hidden>The website is PAUSED: visitors and members see the maintenance page. <a href="#website">Resume it</a></div>
@@ -1788,7 +1790,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 3.36.0</p>
+    <p class="muted mt" id="version-note">Software version 3.37.0</p>
   </main>
 
   <script src="assets/js/startcheck.js"></script>

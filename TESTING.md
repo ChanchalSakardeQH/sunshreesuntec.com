@@ -203,6 +203,17 @@ Tick each line. If anything differs from **Expected**, note the step and send a 
 | 1 | Bills → Charges to recover → Deemed Conveyance Legal Fee → ₹6,500 for all → on the bills of next month | Listed as waiting; next month's bills have the line |
 | 2 | Legal Notice & Recovery Expenses → the units of a notice at ₹350 → debit now | Ledger entries; balances up by ₹350 |
 
+### Display: themes and text size (3.37)
+| # | Do | Expected |
+|---|---|---|
+| 1 | On a phone, not signed in, open sunshreesuntec.com | ◐ button left of *Menu* |
+| 2 | ◐ → *Dark*, then *Warm paper*, *Green*, *High contrast*, *Light* | Colours change at once; the browser bar follows |
+| 3 | Close the browser, open the site again | Same theme, no flash of the old colours |
+| 4 | ◐ → *Large*, *Larger*, *Normal* | Whole page text grows and returns |
+| 5 | ◐ → *Automatic*; switch the phone's dark mode on and off | Site follows the phone |
+| 6 | Open the accounts page on the same device | Same theme; ◐ there too |
+| 7 | Print a bill | White paper, not themed |
+
 ### Sortable tables (3.36)
 | # | Do | Expected |
 |---|---|---|
