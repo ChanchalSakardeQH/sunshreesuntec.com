@@ -260,8 +260,9 @@ export function agreementHTML(ag, person = {}, accepted = null) {
 export const DUES_DECLARATION = `I accept that the dues of my unit shown in the Society’s books, including arrears of earlier periods or of a previous owner, may be recovered on a detailed bill or statement, and that I may dispute any entry with proof within ${DUES_DAYS} days so that proven errors are corrected.`;
 export function declarationFor(ag) {
   if (ag?.audience === 'tenant') return [...TENANT_DECLARATION];
-  const has = (ag?.sections || []).some((x) => /^Dues of the unit/i.test(x.heading || ''));
-  return has ? [MEMBER_DECLARATION[0], MEMBER_DECLARATION[1], DUES_DECLARATION, ...MEMBER_DECLARATION.slice(2)] : [...MEMBER_DECLARATION];
+  const heads = (ag?.sections || []).map((x) => x.heading || '');
+  const extra = [heads.some((h) => /^Dues of the unit/i.test(h)) ? DUES_DECLARATION : '', heads.some((h) => /^Deemed Conveyance/i.test(h)) ? CONVEYANCE_DECLARATION : ''].filter(Boolean);
+  return [MEMBER_DECLARATION[0], MEMBER_DECLARATION[1], ...extra, ...MEMBER_DECLARATION.slice(2)];
 }
 export const MEMBER_DECLARATION = [
   'I have read the whole agreement and I accept it.',
@@ -361,3 +362,33 @@ export const TENANT_DECLARATION = [
   'I will not disturb neighbours, throw garbage, waste water, smoke or drink in the Society premises, hold gatherings in the common areas, park in others’ places or damage the Society’s property, and I accept that the Society may recover the cost of any damage.',
   'I consent to the Society keeping and using my personal data and documents as described in the agreement, and sharing them with the owner of the unit.'
 ];
+
+/* ---------- 3.39: the owners' undertaking to share the cost of the Deemed Conveyance ---------- */
+
+const inr = (n) => '₹ ' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+const dmy = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.split('-').reverse().join('/') : iso || '');
+
+/** The values the committee fills in (Members → agreements → Add the section on the Deemed Conveyance contribution). */
+export const CONVEYANCE_DEFAULTS = {
+  firm: 'Society First (societyfirst.co.in)', fileNo: '01977', workOrderDate: '2026-09-27', total: 360000,
+  advancePct: 25, instalments: 3, instalmentPct: 25, days: 300, share: 0, units: 0
+};
+
+export const CONVEYANCE_DECLARATION = 'I undertake to pay my unit’s equal share of the Deemed Conveyance expenses with the maintenance on the bills, on time, and I accept that the Society may recover any delayed share with interest as permitted by the bye-laws; I have been informed of the process and will follow its updates from the Society office, the website and the Society’s messages.';
+
+/** The section, with the committee's figures. c: CONVEYANCE_DEFAULTS shape. */
+export function conveyanceSection(c) {
+  const total = Number(c.total) || 0, share = Number(c.share) || 0, units = Number(c.units) || 0;
+  const adv = Number(c.advancePct) || 0, n = Number(c.instalments) || 0, ip = Number(c.instalmentPct) || 0;
+  return {
+    heading: 'Deemed Conveyance: contribution and undertaking',
+    clauses: [
+      `The Society has engaged ${c.firm} to obtain the Deemed Conveyance of the land and building in favour of the Society before the Competent Authority (District Deputy Registrar, Co-operative Societies) under the Maharashtra Ownership Flats Act, 1963 — file no. ${c.fileNo}, work order dated ${dmy(c.workOrderDate)}. The conveyance is in the common interest of all members and has been pending for a long time.`,
+      `The total expected cost, including the professional fees under the work order, is about ${inr(total)}. ${adv}% has been paid with the work order; the remaining ${100 - adv}% is payable in ${n} instalments of ${ip}% each, on or around the hearing dates. The process is expected to take about ${c.days} days from the date of the work order; the actual dates depend on the Competent Authority.`,
+      `The cost is shared equally by the units of the Society${units ? ` (${units} units)` : ''}${share ? `: about ${inr(share)} for each unit` : ''}. The Society will put each unit’s share, or each instalment of it, on the unit’s maintenance bills with its details; amounts already charged to the unit for this purpose (shown on the bills as Deemed Conveyance Legal Fee) count towards it. The share may be revised on the actual cost, with the details given to the members.`,
+      'The member undertakes to pay the unit’s share with the maintenance, by the due date on the bill. The share is part of the dues of the unit: it remains payable if the unit is sold or transferred before it is paid, and it is payable even if the member has not used, or does not need, any part of the process for himself or herself.',
+      'If the share is not paid on time, the Society may recover it as dues of the unit, with interest on the delayed amount as permitted by the registered bye-laws and resolutions, and the costs of recovery. A member who has agreed and does not pay on time delays the conveyance for every member; the Society may also recover from that member any further cost caused by the delay.',
+      'The member confirms that he or she has been informed of this process and its cost. Regular updates — hearing dates, payments made, documents filed and orders — are available from the Society office, on the Society’s website and app, and through the Society’s digital communications. The member may ask the Society for the accounts of the conveyance expenses at any time.'
+    ]
+  };
+}

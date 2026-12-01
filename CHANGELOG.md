@@ -6,6 +6,53 @@ Every change to how an amount is calculated is listed under **Billing rules** so
 
 ---
 
+## [3.39.0] – 2026-12-01 – Deemed Conveyance: owners' contribution undertaking in the member agreement
+
+### Added
+- **Members → Member and tenant agreements → Member agreement → “Add the Deemed Conveyance contribution undertaking…”** (committee): a small form with the figures — legal firm (Society First, societyfirst.co.in), file no. 01977, work order 27/09/2026, total expected cost ₹3,60,000 including professional fees, 25% paid with the work order, the remaining 75% in 3 instalments of 25% on the hearing dates, about 300 days, the number of units sharing (from the unit list) and the share per unit (worked out, can be changed). It puts the section **“Deemed Conveyance: contribution and undertaking”** into the text after the maintenance / dues sections (pressing it again updates the same section):
+  1. the firm, the file no., the work order, the Competent Authority, the common interest of all members;
+  2. the cost and the payment plan;
+  3. the cost is **shared equally by the units** and put on each unit's maintenance bills; amounts already billed as *Deemed Conveyance Legal Fee* count towards it; revised on the actual cost with details;
+  4. **the member undertakes to pay the share with the maintenance, on time**; it stays with the unit if sold;
+  5. **the Society may recover a delayed share with interest** as permitted by the bye-laws and resolutions, and the costs; the further cost caused by delay;
+  6. **the member is aware and has been informed**; updates from the Society office, the website and app and the Society's digital communications; the accounts of the expenses on request.
+- **Declaration** above the owner's signature gets a line for it when the section is in the agreement.
+- Only for the member (owner) agreement; not offered for the tenant agreement.
+
+Deemed Conveyance undertaking to the owners' member agreement. When an owner accepts the new agreement version on the portal, that acceptance is their undertaking, and it's saved as a PDF in the unit's Drive folder. It's in version 3.39.0, and all tests pass.
+
+**How to add it:** go to Members → Member and tenant agreements → Member agreement → **Add the Deemed Conveyance contribution undertaking…**. A small form opens, already filled in:
+
+- Society First (societyfirst.co.in), file no. 01977, work order dated 27/09/2026
+- total about ₹3,60,000 including professional fees: 25% already paid, the remaining 75% in 3 instalments of 25% on the hearing dates, about 300 days
+- the number of units, taken from your unit list, and the share per unit, worked out automatically (you can change both)
+
+Pressing **Put the undertaking into the text** adds a section called "Deemed Conveyance: contribution and undertaking". It covers each of your points:
+
+- the case details and that it is in the common interest of all members
+- the cost and payment plan, shared equally by the units and added to each unit's maintenance bills
+- the owner undertakes to pay with the maintenance, on time; the share stays with the unit if it is sold
+- the Society can recover a late share, with interest and recovery costs, plus any extra cost the delay causes
+- the owner confirms they have been informed, and that updates are available from the Society office, the website and app, and the Society's messages
+
+A matching line is also added to the declaration above the owner's signature. Tenants don't get this section.
+
+**Decision for you:** amounts already billed as "Deemed Conveyance Legal Fee", such as the ₹6,500 on the December bills, are counted towards each unit's share. Please confirm that ₹6,500 is part of this contribution. If it was a separate fee, tell me and I'll remove that wording.
+
+**Two other notes:**
+
+- **"Penalty" wording:** I wrote it as interest on late payment as permitted by the bye-laws, since that is what a Society can normally charge. Please have the advocate check it, along with the rest of the attached draft.
+- **Re-acceptance:** publishing this asks every owner to accept the new member agreement version.
+
+### Notes
+- Publishing the new member version asks every owner to accept it at their next visit; the acceptance (with the PDF in the unit's Drive folder) is the undertaking.
+- Have the section checked by the Society's advocate and the sharing of the cost adopted by the General Body / Managing Committee before publishing. “Penalty” is worded as interest on delayed payment as permitted by the bye-laws.
+
+### Tested
+- New suite t339 (11 checks): figures filled in (60 units → ₹6,000), note with the division and the 100% plan, recalculation when units change, every point in the text with the figures, placement, updating instead of adding twice, publishing as a member version, not offered for tenants, the owner sees and accepts it with the declaration line. All earlier suites pass.
+
+---
+
 ## [3.38.0] – 2026-12-01 – A separate Tenant Agreement and Undertaking
 
 ### Added
@@ -28,26 +75,6 @@ Every change to how an amount is calculated is listed under **Billing rules** so
 - **Accounts → Members → Member and tenant agreements:** choose *Member agreement* or *Tenant agreement* to edit, preview and publish. The status shows both (version, date, accepted by n of n); *Not accepted yet* says which agreement each person needs; the *Agreement* column and the reminder e-mails follow the same rule.
 - Until a tenant agreement is published, tenants accept the member agreement as before. Publishing a tenant version asks only tenants to accept; publishing a member version asks everyone else (version numbers are shared, so each text keeps its own number).
 - Google Drive script **v17** (optional): the accepted tenant agreement is saved as *“C 202 Tenant agreement v4 – …pdf”* and the email says *Tenant Agreement and Undertaking*. With v16 the PDF is correct but the email calls it the member portal agreement.
-
-Tenants also confirm a 4-line declaration of their own above their signature.
-
-**How it works:**
-
-- Under Members → **Member and tenant agreements**, choose **Tenant agreement** to edit, preview and publish it.
-- The status line shows both agreements and how many have accepted each. The "Not accepted yet" list says which agreement each person still needs.
-- Publishing the tenant agreement asks only tenants to accept. Publishing a new member agreement asks everyone else.
-- Until a tenant agreement is published, tenants keep accepting the member agreement as now, so nothing changes until you're ready.
-
-**Two points for the advocate.** The attached PDF is the full draft for review.
-
-- **Inside the flat:** I worded smoking, drinking and religious or social events as rules for the Society premises and common areas. Inside the unit, the draft only forbids nuisance to others. A Society usually can't ban these inside a private flat.
-- **Damage costs:** the draft recovers them from both the tenant and the owner, because the owner stays responsible to the Society under the bye-laws.
-
-**To make it live:**
-
-1. Upload the 13 files and **publish `firestore.rules`**. The footer should show **Software version 3.38.0**.
-2. Updating the Google Drive script (`Code.gs`, version 17) is optional. With it, the tenant's PDF file and email are called "Tenant agreement" instead of "member portal agreement". It works either way.
-3. After the advocate's review and a committee resolution, publish it under Members → Member and tenant agreements → **Tenant agreement**.
 
 ### Changed
 - Database rules: the version a person must accept is the tenant version for tenants once published (`settings/memberAgreement.tenantVersion`), otherwise the member version. **Publish the rules.**

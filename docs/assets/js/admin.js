@@ -41,7 +41,7 @@ import { collectSettings, checkSettingsFile, compareSettings, restoreSettings, s
 import { LIB_CATEGORIES, LIB_LANGS, LIB_TYPES, LIB_MAX_BYTES, pdfWords, wordList, saveIndex, setIndexPublic, loadIndex, forgetIndex, searchLibrary, fmtSize, extOf } from './library.js';
 import { POSTS, SINGLE_POSTS, M20_DAYS, DEFAULT_UNDERTAKING, m20Status, undertakingFor, addYears, addDays as cAddDays } from './committee.js';
 import { PREREG_MESSAGE, REMINDER_KINDS, REMINDER_SCRIPT_NEEDED, fillReminder, waNumber, tenDigits, validEmail, waLink, mailLink } from './reminders.js';
-import { DEFAULT_MEMBER_AGREEMENT, DEFAULT_TENANT_AGREEMENT, DUES_SECTION, agreementHTML as memberAgreementHTML, sectionsToText, textToSections, requiredVersion, isTenant } from './memberagreement.js';
+import { DEFAULT_MEMBER_AGREEMENT, DEFAULT_TENANT_AGREEMENT, DUES_SECTION, CONVEYANCE_DEFAULTS, conveyanceSection, agreementHTML as memberAgreementHTML, sectionsToText, textToSections, requiredVersion, isTenant } from './memberagreement.js';
 import { MEMBER_DOC_KINDS, DOC_STATUS, detailLines } from './memberdocs.js';
 import { initCorrespondence, loadCorrespondence, lettersForUnit, statusText as letterStatus } from './correspondence.js';
 import { RECORD_FOLDER, TARIFFS, TAX_USES, commercialSigns, uploadUnitScans, backupUnitToDrive, compareWithBackup, restoreMissing } from './unitfiles.js';
@@ -4859,7 +4859,8 @@ async function loadMemberAgreementBox(appr) {
   if (!maFilled) { fillMaForm(maCurrent?.sections ? maCurrent : maDefault()); maFilled = true; }
   const committee = canDo('committee');
   $$('input, textarea', f).forEach((x) => (x.readOnly = !committee));
-  $('#ma-publish').hidden = !committee; $('#ma-reset').hidden = !committee; $('#ma-dues').hidden = !committee || maAud === 'tenant';
+  $('#ma-publish').hidden = !committee; $('#ma-reset').hidden = !committee; $('#ma-dues').hidden = !committee || maAud === 'tenant'; $('#ma-conv').hidden = !committee || maAud === 'tenant';
+  if (maAud === 'tenant') $('#ma-conv-box').hidden = true;
   $('#ma-publish').textContent = `Publish the ${maAud === 'tenant' ? 'tenant' : 'member'} agreement as version ${Math.max(v, tv) + 1}`;
   return v;
 }
@@ -5035,6 +5036,42 @@ function wireUnitFile() {
     d.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   // 3.33: the section on dues of the unit, put after the section on maintenance charges (or at the end).
+  // 3.39: the owners' undertaking to share the Deemed Conveyance cost (figures filled in by the committee).
+  const mcIds = { firm: 'mc-firm', fileNo: 'mc-file', workOrderDate: 'mc-date', total: 'mc-total', advancePct: 'mc-adv', instalments: 'mc-n', instalmentPct: 'mc-ip', days: 'mc-days', units: 'mc-units', share: 'mc-share' };
+  const mcRead = () => Object.fromEntries(Object.entries(mcIds).map(([k, id]) => [k, $('#' + id).type === 'number' ? Number($('#' + id).value) || 0 : $('#' + id).value.trim()]));
+  const mcNote = () => {
+    const c = mcRead();
+    const sum = c.advancePct + c.instalments * c.instalmentPct;
+    $('#mc-note').textContent = `${c.units ? `₹ ${fmt(c.total)} ÷ ${c.units} units = ₹ ${fmt(Math.round(c.total / c.units))} a unit. ` : ''}Payment plan adds up to ${sum}%${sum !== 100 ? ' — please check' : ''}.`
+      + ' Amounts already billed as “Deemed Conveyance Legal Fee” count towards the share.';
+  };
+  $('#ma-conv').addEventListener('click', () => {
+    const box = $('#ma-conv-box');
+    if (box.hidden) {
+      const n = units.filter((u) => u.active !== false).length;
+      const c = { ...CONVEYANCE_DEFAULTS, units: n, share: n ? Math.round(CONVEYANCE_DEFAULTS.total / n) : 0 };
+      Object.entries(mcIds).forEach(([k, id]) => { $('#' + id).value = c[k] || ''; });
+      mcNote();
+    }
+    box.hidden = !box.hidden;
+    if (!box.hidden) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  $('#ma-conv-box').addEventListener('input', (e) => {
+    if (e.target.id === 'mc-total' || e.target.id === 'mc-units') { const c = mcRead(); if (c.units) $('#mc-share').value = Math.round(c.total / c.units); }
+    mcNote();
+  });
+  $('#mc-cancel').addEventListener('click', () => { $('#ma-conv-box').hidden = true; });
+  $('#mc-insert').addEventListener('click', () => {
+    const f = $('#ma-edit'), c = mcRead();
+    if (!c.firm || !c.fileNo || !c.workOrderDate || !c.total) return setMsg(f, 'Please fill in the firm, file no., work order date and total cost.');
+    const sec = conveyanceSection(c), secs = textToSections(f.body.value);
+    const at = secs.findIndex((x) => /^Deemed Conveyance/i.test(x.heading));
+    if (at >= 0) secs[at] = sec;
+    else { const i = secs.findIndex((x) => /^Dues of the unit/i.test(x.heading)) >= 0 ? secs.findIndex((x) => /^Dues of the unit/i.test(x.heading)) : secs.findIndex((x) => /^Maintenance charges/i.test(x.heading)); secs.splice(i >= 0 ? i + 1 : secs.length, 0, sec); }
+    f.body.value = sectionsToText(secs);
+    $('#ma-conv-box').hidden = true;
+    setMsg(f, `${at >= 0 ? 'Updated' : 'Added'} “${sec.heading}”. Members confirm it in the declaration above their signature. Preview it, have it checked, then publish as a new version — every owner is asked to accept it.`, true);
+  });
   $('#ma-dues').addEventListener('click', () => {
     const f = $('#ma-edit'), secs = textToSections(f.body.value);
     if (secs.some((x) => x.heading === DUES_SECTION.heading)) return setMsg(f, 'The section on dues of the unit is already in the text.');

@@ -203,6 +203,15 @@ Tick each line. If anything differs from **Expected**, note the step and send a 
 | 1 | Bills → Charges to recover → Deemed Conveyance Legal Fee → ₹6,500 for all → on the bills of next month | Listed as waiting; next month's bills have the line |
 | 2 | Legal Notice & Recovery Expenses → the units of a notice at ₹350 → debit now | Ledger entries; balances up by ₹350 |
 
+### Deemed Conveyance undertaking (3.39)
+| # | Do | Expected |
+|---|---|---|
+| 1 | Members → agreements → *Member agreement* → *Add the Deemed Conveyance contribution undertaking…* | Form with Society First, 01977, 27/09/2026, ₹3,60,000, 25% + 3 × 25%, 300 days, units and share per unit |
+| 2 | Change the units | Share per unit recalculated; note shows the division and that the plan adds up to 100% |
+| 3 | *Put the undertaking into the text* → Preview | Section after maintenance / dues with the figures |
+| 4 | Publish (test copy), sign in as a test owner | Asked to accept; declaration has the Deemed Conveyance line |
+| 5 | Choose *Tenant agreement* | The button is not offered |
+
 ### Tenant agreement (3.38)
 | # | Do | Expected |
 |---|---|---|
