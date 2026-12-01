@@ -6,6 +6,61 @@ Every change to how an amount is calculated is listed under **Billing rules** so
 
 ---
 
+## [3.40.0] – 2026-12-01 – Signed agreements: everyone sees their own; a permanent archive for the committee
+
+### Added
+- **My signed agreements** — on the member page (members and tenants) and on *My profile* in the accounts page (staff and committee): every agreement the person has accepted on the portal, with the time, version and the name they signed with. **View / print** opens it as accepted: the full text of that version, the declarations made, and the **record of acceptance** (signed name, account name, sign-in email, unit, as owner / tenant / role, agreement and version, time of acceptance in India time as recorded by the database, device, database reference, PDF copy in Drive, email sent). Print or save as PDF from there.
+- **Members → Signed agreements archive** (committee): every acceptance — member and tenant agreements, staff agreements, committee undertakings — newest first, with **Account today** (Active, Suspended, Account removed, Access removed, Access ended, Now linked to another unit). Filters by agreement and by account state, search.
+- **Download the archive (.zip)**, named with the time, e.g. `signed-agreements-archive-20261201-104236-IST.zip`:
+  - `README.txt`; `index.csv` and `index.json` — every acceptance with all its details and the account's state when the archive was made;
+  - `members-and-tenants/`, `staff/`, `committee/` — each signed agreement as a page that opens in any browser (text as accepted + record of acceptance);
+  - `versions/` — the text of every published member, tenant and staff agreement version.
+- **Each download is also kept by the Society:** the zip is saved in Google Drive (*Sunshree Suntec Society Records / Agreements archive*) and **emailed to the Society's address (sunshreesuntec@gmail.com) with the zip attached** (link only above 20 MB), saying who made it, when and how many. It is also recorded in the activity trail. Needs Drive script **version 18**; with an older script the download still works and the page says to update.
+
+### Fixed
+- **Staff agreement texts were not kept per version:** publishing a new staff agreement replaced the text, so the wording an earlier staff member accepted was lost. Now every published version is kept for good (`staffAgreementVersions`, created once, never changed), the version in force is saved when the archive is first opened, and each new staff acceptance keeps the text accepted (introduction, commitments, the role's duties, closing). Acceptances of an earlier version whose text was not kept are marked *text not kept* (the office holds the paper copy).
+
+### Permanent by design (unchanged)
+- Member, tenant and staff acceptances and committee undertakings can never be changed or deleted (database rules), also when a login is suspended, rejected or removed; member and tenant agreement texts were already kept for every version.
+
+### Changed
+- Database rules: new `staffAgreementVersions` (team reads, committee creates once, never updated or deleted). **Publish the rules.**
+- Drive script **v18**: action `agreementsArchive` (committee only; only a file named like the archive; saved in *Agreements archive*; emailed to the Society). **Update the script** (Deploy → Manage deployments → Edit → New version).
+
+### Tested
+- New suite t340 (24 checks): member, tenant and staff see only their own; opening shows the text, declarations and record of acceptance; archive lists all six test acceptances with removed / suspended accounts and a missing old text; filters; the staff text in force kept on opening; the zip (name with time, index.csv / index.json, a page per agreement in its folder, versions, README); the same zip sent to the Drive script and the message; activity entry; an older script; staff can't see the archive; publishing a staff version keeps both texts. Drive script: saved in *Agreements archive*, emailed with the zip attached, staff refused, other files refused (196 checks). All earlier suites pass.
+
+
+
+Version 3.40.0 lets every signed-in user see what they signed, keeps every agreement permanently, and gives web admins a time-stamped zip that is also emailed to the Society. All tests pass on test data; the new database rules couldn't be tested here.
+
+**Each user's own agreements:** members and tenants get a **My signed agreements** list on the member page. Staff and committee get the same list under **My profile**. **View / print** opens the agreement exactly as accepted (see the attached `t340-signed.pdf`):
+
+- the full text of that version and the declarations they made;
+- a **record of acceptance**: signed name, Google email, unit, owner, tenant or role, version, the exact time (India time, recorded by the database), device, database reference, the PDF copy in Drive, and the email sent.
+
+**Kept for life:** member and tenant agreements, staff agreements and committee undertakings can't be changed or deleted by anyone, even when a login is suspended, rejected or removed. One gap is now fixed: publishing a new staff agreement used to overwrite the old wording. Every staff version is now kept, and each staff acceptance stores the exact text signed.
+
+**For web admins:** Members → **Signed agreements archive** (committee only) lists every acceptance, with an **Account today** column that marks people who have since been suspended or removed. **Download the archive (.zip)** gives a file named with the time, e.g. `signed-agreements-archive-20261201-104236-IST.zip`. Inside:
+
+- an index of every acceptance with all its details, as a CSV that opens in Excel and as JSON;
+- each signed agreement as a page that opens in any browser;
+- the text of every published version, and a README.
+
+**Email to the Society:** after each download, the zip is saved in Drive under **Agreements archive** and emailed to **[sunshreesuntec@gmail.com](mailto:sunshreesuntec@gmail.com)** with the zip attached. The email says who downloaded it, when, and how many agreements it holds; above 20 MB it sends a Drive link instead of the attachment. Each download is also logged in the Activity trail.
+
+**One gap:** staff acceptances made before this update kept only the version number, not the wording. If any of those versions has since been replaced, the archive marks them **text not kept**, and the office's paper copy is the record for those.
+
+**To make it live:**
+
+1. Upload the 17 files and **publish `firestore.rules`**. The footer should show **Software version 3.40.0**.
+2. **Update the Drive script to version 18**: paste the new `Code.gs`, then Deploy → Manage deployments → Edit → New version. Without it the zip still downloads, but no Drive copy is saved and no email is sent, and the page says so.
+3. Open the archive once as a committee member. That saves the staff agreement currently in force as a kept version.
+
+
+
+---
+
 ## [3.39.0] – 2026-12-01 – Deemed Conveyance: owners' contribution undertaking in the member agreement
 
 ### Added
@@ -18,31 +73,6 @@ Every change to how an amount is calculated is listed under **Billing rules** so
   6. **the member is aware and has been informed**; updates from the Society office, the website and app and the Society's digital communications; the accounts of the expenses on request.
 - **Declaration** above the owner's signature gets a line for it when the section is in the agreement.
 - Only for the member (owner) agreement; not offered for the tenant agreement.
-
-Deemed Conveyance undertaking to the owners' member agreement. When an owner accepts the new agreement version on the portal, that acceptance is their undertaking, and it's saved as a PDF in the unit's Drive folder. It's in version 3.39.0, and all tests pass.
-
-**How to add it:** go to Members → Member and tenant agreements → Member agreement → **Add the Deemed Conveyance contribution undertaking…**. A small form opens, already filled in:
-
-- Society First (societyfirst.co.in), file no. 01977, work order dated 27/09/2026
-- total about ₹3,60,000 including professional fees: 25% already paid, the remaining 75% in 3 instalments of 25% on the hearing dates, about 300 days
-- the number of units, taken from your unit list, and the share per unit, worked out automatically (you can change both)
-
-Pressing **Put the undertaking into the text** adds a section called "Deemed Conveyance: contribution and undertaking". It covers each of your points:
-
-- the case details and that it is in the common interest of all members
-- the cost and payment plan, shared equally by the units and added to each unit's maintenance bills
-- the owner undertakes to pay with the maintenance, on time; the share stays with the unit if it is sold
-- the Society can recover a late share, with interest and recovery costs, plus any extra cost the delay causes
-- the owner confirms they have been informed, and that updates are available from the Society office, the website and app, and the Society's messages
-
-A matching line is also added to the declaration above the owner's signature. Tenants don't get this section.
-
-**Decision for you:** amounts already billed as "Deemed Conveyance Legal Fee", such as the ₹6,500 on the December bills, are counted towards each unit's share. Please confirm that ₹6,500 is part of this contribution. If it was a separate fee, tell me and I'll remove that wording.
-
-**Two other notes:**
-
-- **"Penalty" wording:** I wrote it as interest on late payment as permitted by the bye-laws, since that is what a Society can normally charge. Please have the advocate check it, along with the rest of the attached draft.
-- **Re-acceptance:** publishing this asks every owner to accept the new member agreement version.
 
 ### Notes
 - Publishing the new member version asks every owner to accept it at their next visit; the acceptance (with the PDF in the unit's Drive folder) is the undertaking.

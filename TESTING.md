@@ -203,6 +203,16 @@ Tick each line. If anything differs from **Expected**, note the step and send a 
 | 1 | Bills → Charges to recover → Deemed Conveyance Legal Fee → ₹6,500 for all → on the bills of next month | Listed as waiting; next month's bills have the line |
 | 2 | Legal Notice & Recovery Expenses → the units of a notice at ₹350 → debit now | Ledger entries; balances up by ₹350 |
 
+### Signed agreements (3.40)
+| # | Do | Expected |
+|---|---|---|
+| 1 | Sign in as a test member → Member page → *My signed agreements* → *View / print* | The agreement as accepted, the declarations and the record of acceptance (time in IST, email, unit, reference) |
+| 2 | Sign in as test staff → My profile | Their staff agreement(s); opens with duties, commitments and access at the time |
+| 3 | Committee → Members → *Signed agreements archive* | All acceptances; people removed or suspended marked under *Account today* |
+| 4 | *Download the archive (.zip)* | Zip named with the time; README, index.csv (opens in Excel), index.json, a page per agreement, versions |
+| 5 | Check the Society's Gmail and Drive | Email *Signed agreements archive – date time IST* with the zip; the zip in *Agreements archive* (script v18) |
+| 6 | Remove a test member's access, open the archive again | Their agreement is still there, marked *Account removed* |
+
 ### Deemed Conveyance undertaking (3.39)
 | # | Do | Expected |
 |---|---|---|

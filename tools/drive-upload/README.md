@@ -72,6 +72,8 @@ A small Google Apps Script, installed once in the Society's account, puts the fi
 
 ## Updating the script later
 
+**3.40 – version 18 (needed for the agreements archive):** action `agreementsArchive` — the committee's signed agreements archive (.zip) is saved in *Agreements archive* in the records folder and emailed to the Society's address (the script owner's) with the zip attached. Paste the new Code.gs, then Deploy → Manage deployments → Edit → New version → Deploy.
+
 **3.39:** no change to the script.
 
 **3.38 – version 17 (optional):** the accepted tenant agreement is named *Tenant agreement* in its file name and its email (title from the published text). Version 16 keeps working; only the email wording differs. To update: paste the new Code.gs, then Deploy → Manage deployments → Edit → New version → Deploy.

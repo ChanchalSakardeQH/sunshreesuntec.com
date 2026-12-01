@@ -2,6 +2,7 @@
 import { initFirebase, errorText, inApp, saveBlob, signOutUser, SITE_VERSION, PROJECT_ID } from './firebase.js';
 import { signInWithGoogle, finishGoogleRedirect, signInWithPassword, showMsg, REFUSED_RE } from './signin.js';
 import { enableTableSort } from './tablesort.js';
+import { loadMyAgreements, loadArchive, buildArchive, accountState, istText as agIst, titleOf as agTitle, unitOf as agUnit, roleOf as agRole, KINDS as AG_KINDS } from './agreementsarchive.js';
 import { setAuditActor, auditIn, auditNow, diffFields, ACTIONS, GROUPS, actionLabel, actionGroup, loadAudit, loadUnitAudit, undoneMap, fixFor, balanceMismatches, auditCsv as trailCsv, ms as auMs } from './audit.js';
 import { initExpenses, loadExpenses, openExpenseById } from './expenses.js';
 import { initOfflineUi, requireOnline } from './offline.js';
@@ -269,7 +270,9 @@ function wireAgreement() {
         await F.addDoc(F.collection(db, 'staffAgreements'), {
           uid: me.uid, email: me.email, name: me.name || '', signedName: signed, role: me.role || '', perms: me.perms || {},
           version: agreement.version, title: agreement.title, acceptedAt: F.serverTimestamp(),
-          device: navigator.userAgent.slice(0, 180)
+          device: navigator.userAgent.slice(0, 180),
+          // 3.40: the text as accepted is kept with the acceptance (the current text is replaced by later versions)
+          intro: agreement.intro || '', common: agreement.common || [], roleLines: agreement.roles?.[me.role || ''] || [], closing: agreement.closing || ''
         });
         await F.updateDoc(F.doc(db, 'admins', me.uid), { agreementVersion: agreement.version, agreementAcceptedAt: F.serverTimestamp(), agreementName: signed });
         await startSession(fb.auth.currentUser);
@@ -318,6 +321,7 @@ function wireOnce() {
   wireCommittee();
   wireLibraryAdmin();
   wireActivity();
+  wireAgreementArchive();
   enableTableSort(document.querySelector('main') || document.body);
   initExpenses({ fb, uid: () => uid, me: () => me, canDo, busy, setMsg, saveBlob, errorText, units: () => units, lastBilled: () => lastBilled(),
     reloadBilling: async () => { billing = await loadBilling(fb); return lastBilled(); } });
@@ -4263,7 +4267,13 @@ function wireStaff() {
     if (!confirm(`Publish version ${next.version}? Every staff member must accept it again before they can work.`)) return;
     await busy($('button[type=submit]', ef), async () => {
       try {
-        await fb.F.setDoc(fb.F.doc(fb.db, 'settings', 'staffAgreement'), next);
+        // 3.40: every published version is kept for good (staffAgreementVersions), and the previous one if not kept yet
+        const batch = fb.F.writeBatch(fb.db);
+        await keepStaffAgreementVersion(agreement, batch);
+        const nx = await fb.F.getDoc(fb.F.doc(fb.db, 'staffAgreementVersions', String(next.version))).catch(() => null);
+        if (!nx?.exists()) batch.set(fb.F.doc(fb.db, 'staffAgreementVersions', String(next.version)), next);
+        batch.set(fb.F.doc(fb.db, 'settings', 'staffAgreement'), next);
+        await batch.commit();
         setMsg(ef, `Version ${next.version} published.`, true);
         await loadStaff();
       } catch (err) { setMsg(ef, esc(errorText(err))); }
@@ -4271,10 +4281,25 @@ function wireStaff() {
   });
 }
 
+/** 3.40: keeps the text of a staff agreement version for good (once; versions are never changed). */
+async function keepStaffAgreementVersion(ag, batch = null) {
+  if (!ag?.version || !canDo('committee')) return;
+  const ref = fb.F.doc(fb.db, 'staffAgreementVersions', String(ag.version));
+  const s = await fb.F.getDoc(ref).catch(() => null);
+  if (s?.exists()) return;
+  const data = { ...ag, archivedAt: fb.F.serverTimestamp() };
+  if (batch) batch.set(ref, data); else await fb.F.setDoc(ref, data).catch((err) => console.warn('staff agreement version', err));
+}
+
 /* ---------------- my profile (everyone) ---------------- */
 
 async function loadProfile() {
   const committee = isCommitteeRecord(me);
+  loadMyAgreements(fb, uid, { team: true, committee }).then((list) => {
+    $('#profile-ag-rows').innerHTML = list.map((x) => `<tr><td>${esc(agIst(x.rec.acceptedAt))}</td><td>${esc(agTitle(x))}<span class="sub">${esc(AG_KINDS[x.kind])}</span></td><td>${esc(x.rec.version)}</td>
+      <td>${esc(x.rec.signedName || '')}</td><td><a class="btn btn-small" href="print.html?agreement=${encodeURIComponent(`${x.kind}/${x.id}`)}" target="_blank" rel="noopener">View / print</a></td></tr>`).join('')
+      || '<tr><td colspan="5" class="empty">Nothing accepted on the portal yet.</td></tr>';
+  }).catch((err) => console.warn('my agreements', err));
   $('#profile-facts').innerHTML = `
     <div><dt>Name</dt><dd>${esc(me.name || '—')}</dd></div>
     <div><dt>Sign-in email</dt><dd>${esc(me.email || '')}</dd></div>
@@ -6252,4 +6277,80 @@ function wireActivity() {
       await loadActivity();
     } catch (err) { e.target.checked = !on; alert(errorText(err)); }
   });
+}
+
+/* ---------------- signed agreements archive (3.40) ---------------- */
+
+let agArch = null, agUsers = new Map(), agAdmins = new Map();
+
+async function loadAgreementArchive() {
+  const { F, db } = fb;
+  $('#ag-rows').innerHTML = '<tr><td colspan="8" class="empty">Loading…</td></tr>';
+  // the text of the staff agreement in force is kept for good the first time the archive is opened
+  await keepStaffAgreementVersion(agreement);
+  const [arch, us, ad] = await Promise.all([loadArchive(fb), F.getDocs(F.collection(db, 'users')), F.getDocs(F.collection(db, 'admins'))]);
+  agArch = arch;
+  agUsers = new Map(us.docs.map((d) => [d.id, d.data()]));
+  agAdmins = new Map(ad.docs.map((d) => [d.id, d.data()]));
+  renderAgreementArchive();
+}
+
+function agFiltered() {
+  const kind = $('#ag-kind').value, state = $('#ag-state').value, q = $('#ag-q').value.trim().toLowerCase();
+  return (agArch?.all || []).filter((x) => {
+    const st = accountState(x, agUsers, agAdmins);
+    return (!kind || x.kind === kind) && (!state || (state === 'active' ? st === 'Active' : st !== 'Active'))
+      && (!q || [x.rec.signedName, x.rec.name, x.rec.email, agUnit(x), agRole(x), agTitle(x)].join(' ').toLowerCase().includes(q));
+  });
+}
+
+function renderAgreementArchive() {
+  const all = agArch?.all || [], list = agFiltered();
+  const gone = all.filter((x) => accountState(x, agUsers, agAdmins) !== 'Active').length;
+  $('#ag-status').textContent = `· ${all.length} acceptance${all.length === 1 ? '' : 's'} kept${gone ? `, ${gone} by people whose access has since changed` : ''}`;
+  $('#ag-rows').innerHTML = list.map((x) => {
+    const st = accountState(x, agUsers, agAdmins);
+    return `<tr><td>${esc(agIst(x.rec.acceptedAt))}</td><td>${esc(agTitle(x))}<span class="sub">${esc(AG_KINDS[x.kind])}, version ${esc(x.rec.version)}${x.text ? '' : ' · text not kept'}</span></td>
+      <td>${esc(x.rec.name || '')}<span class="sub">signed “${esc(x.rec.signedName || '')}”</span></td><td>${esc(agUnit(x))}<span class="sub">${esc(agRole(x))}</span></td><td>${esc(x.rec.email || '')}</td>
+      <td>${st === 'Active' ? 'Active' : `<span class="status-pill warn">${esc(st)}</span>`}</td>
+      <td>${x.rec.pdf?.name ? 'PDF in Drive' : '—'}${x.rec.emailed ? '<span class="sub">emailed</span>' : ''}</td>
+      <td><a class="btn btn-small" href="print.html?agreement=${encodeURIComponent(`${x.kind}/${x.id}`)}" target="_blank" rel="noopener">View</a></td></tr>`;
+  }).join('') || '<tr><td colspan="8" class="empty">No agreements for this choice.</td></tr>';
+}
+
+async function downloadAgreementArchive(btn) {
+  const m = $('#ag-msg');
+  await busy(btn, async () => {
+    try {
+      if (!agArch) await loadAgreementArchive();
+      if (!agArch.all.length) { m.className = 'form-msg'; m.textContent = 'No agreements have been accepted yet.'; return; }
+      const by = `${me?.name || me?.email || ''}${me?.role ? ` (${me.role})` : ''}`;
+      const z = buildArchive(agArch, { users: agUsers, admins: agAdmins, by });
+      const blob = new Blob([z.bytes], { type: 'application/zip' });
+      await saveBlob(blob, z.name);
+      m.className = 'form-msg'; m.textContent = `${z.name} downloaded (${z.count} agreements). Saving a copy in the Society’s Drive and emailing the Society…`;
+      await auditNow(fb, { action: 'agreements.archive', count: z.count, refNo: z.name, detail: `Signed agreements archive downloaded: ${z.count} acceptances, ${z.files} files, ${Math.round(blob.size / 1024)} KB` });
+      // the Society's copy: Drive folder "Agreements archive" and an email to the Society's address with the zip
+      let note;
+      try {
+        await loadDriveCfg(fb);
+        if (!driveReady()) throw new Error('the Google Drive connection is not set up (Settings → Google Drive)');
+        const r = await driveCall(fb, 'agreementsArchive', { name: z.name, data: await toBase64(blob), count: z.count, by,
+          summary: Object.entries(AG_KINDS).map(([k, l]) => `${agArch.all.filter((x) => x.kind === k).length} ${l.toLowerCase()}`).join(', ') });
+        note = `Saved in the Society’s Drive (${r.file?.path || 'Agreements archive'})${r.emailed ? ` and emailed to ${r.emailedTo}` : `; the email was not sent: ${r.note || 'unknown reason'}`}.`;
+        m.className = r.emailed ? 'form-msg ok' : 'form-msg';
+      } catch (err) {
+        note = `The Society’s copy was not saved or emailed: ${/Unknown request/i.test(String(err?.message || err)) ? 'the Google Drive script needs updating to version 18 (tools/drive-upload/Code.gs)' : errorText(err)}. The download itself is complete.`;
+        m.className = 'form-msg';
+      }
+      m.textContent = `${z.name} downloaded (${z.count} agreements). ${note}`;
+    } catch (err) { m.className = 'form-msg'; m.textContent = errorText(err); }
+  });
+}
+
+function wireAgreementArchive() {
+  $('#ag-box').addEventListener('toggle', (e) => { if (e.target.open && !agArch) loadAgreementArchive().catch((err) => { $('#ag-rows').innerHTML = `<tr><td colspan="8" class="empty">${esc(errorText(err))}</td></tr>`; }); });
+  ['#ag-kind', '#ag-state'].forEach((s) => $(s).addEventListener('change', renderAgreementArchive));
+  $('#ag-q').addEventListener('input', renderAgreementArchive);
+  $('#ag-zip').addEventListener('click', (e) => downloadAgreementArchive(e.currentTarget));
 }

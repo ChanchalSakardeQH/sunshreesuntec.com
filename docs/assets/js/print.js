@@ -11,6 +11,7 @@ import { DEFAULT_SITE } from './defaults.js';
 import { loadExplainData, explainHTML, ledgerHTML } from './billexplain.js';
 import { checkSitePause } from './sitepause.js';
 import { noticePages } from './notices.js';
+import { loadAgreement, signedAgreementHTML, titleOf, KINDS } from './agreementsarchive.js';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -103,6 +104,14 @@ async function main() {
     ledgerToggle(withLedger, true);
     title = `${bills.length} bills for ${monthLabel(month)}`;
     document.title = `Bills ${monthLabel(month)}`;
+  } else if (params.get('agreement')) {
+    // 3.40: a signed agreement, as accepted — for the person who signed it and for the committee
+    const [kind, id] = String(params.get('agreement')).split('/');
+    const x = await loadAgreement(fb, kind, id).catch(() => null);
+    if (!x) throw new Error('This agreement could not be opened. Only the person who signed it and the committee can see it.');
+    html = `<section class="sheet agreement-sheet">${signedAgreementHTML(x)}</section>`;
+    title = `${KINDS[x.kind]} – ${x.rec.signedName || x.rec.name || ''}`;
+    document.title = `${titleOf(x)} v${x.rec.version} – ${x.rec.signedName || ''}`;
   } else {
     throw new Error('Nothing to show. Open a bill or receipt from your account.');
   }

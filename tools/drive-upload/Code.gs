@@ -96,7 +96,7 @@ function config_() {
 function doGet() {
   var test = false;
   try { test = config_().test; } catch (e) { /* not set up */ }
-  return json_({ ok: true, service: 'Sunshree Suntec records', version: 17, test: test });
+  return json_({ ok: true, service: 'Sunshree Suntec records', version: 18, test: test });
 }
 
 function doPost(e) {
@@ -117,7 +117,7 @@ function doPost(e) {
         backupRegister: backupRegister_, memberMail: memberMail_, accessDecision: accessDecision_, committeeUndertaking: committeeUndertaking_, libraryFromLink: libraryFromLink_,
         fullBackup: fullBackupAction_, listBackups: listBackups_, restoreBackup: restoreBackupAction_,
         settingsBackup: settingsBackup_, listSettingsBackups: listSettingsBackups_, readSettingsBackup: readSettingsBackup_,
-        libraryMove: libraryMove_, claimDecision: claimDecision_ };
+        libraryMove: libraryMove_, claimDecision: claimDecision_, agreementsArchive: agreementsArchive_ };
       var fn = actions[req.action];
       if (!fn) throw new Error('Unknown request.');
       out = fn(cfg, req, who, team);
@@ -671,6 +671,39 @@ function memberAgreement_(cfg, req, who, m) {
 }
 
 /** Committee (or staff who look after members): make and send the copy again, e.g. if the email bounced. */
+/**
+ * v18 (website 3.40): the signed agreements archive (.zip made on the accounts page) — kept in the Society's Drive
+ * (Agreements archive) and emailed to the Society's address with the zip attached. Committee only.
+ */
+function agreementsArchive_(cfg, req, who, team) {
+  if (!team.committee) throw new Error('Only the committee can archive the signed agreements.');
+  var name = cleanName_(String(req.name || ''));
+  if (!/^signed-agreements-archive-[0-9-]+-IST\.zip$/.test(name)) throw new Error('Not an agreements archive.');
+  var bytes = Utilities.base64Decode(String(req.data || ''));
+  if (!bytes.length || bytes.length > 45 * 1024 * 1024) throw new Error('The archive is empty or too large.');
+  var blob = Utilities.newBlob(bytes, 'application/zip', name);
+  var folder = child_(rootFolder_(cfg), 'Agreements archive');
+  var file = folder.createFile(blob);
+  file.setDescription('Signed agreements archive: ' + (req.count || '?') + ' acceptances, made by ' + String(req.by || team.name) + ' <' + who.email + '>.');
+  var society = Session.getEffectiveUser().getEmail(), emailed = false, note = '';
+  var when = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd/MM/yyyy HH:mm:ss') + ' IST';
+  try {
+    if (MailApp.getRemainingDailyQuota() < 1) throw new Error('Daily email limit reached.');
+    var small = bytes.length <= 20 * 1024 * 1024;
+    sendMail_(cfg, {
+      to: society, name: 'Sunshree Suntec CHS', replyTo: who.email,
+      subject: 'Signed agreements archive – ' + when + ' – Sunshree Suntec CHS',
+      htmlBody: '<p>The signed agreements archive was downloaded from the accounts page on ' + esc_(when) + ' by <strong>' + esc_(String(req.by || team.name)) + '</strong> (' + esc_(who.email) + ').</p>' +
+        '<p><strong>' + esc_(req.count || '?') + ' acceptances</strong>' + (req.summary ? ': ' + esc_(req.summary) : '') + '.</p>' +
+        '<p>' + (small ? 'The archive is attached' : 'The archive is too large to attach') + ' and saved in the Society’s Google Drive: <a href="' + file.getUrl() + '">' + esc_(name) + '</a> (folder ' + esc_(cfg.root) + ' / Agreements archive).</p>' +
+        '<p>It holds index.csv and index.json (every acceptance with its details), each signed agreement as accepted, and the text of every version. Keep this email for the Society’s records.</p>',
+      attachments: small ? [blob] : []
+    });
+    emailed = true;
+  } catch (e) { note = String(e && e.message || e); }
+  return { file: { id: file.getId(), name: name, path: cfg.root + ' / Agreements archive', size: bytes.length }, emailed: emailed, emailedTo: society, note: note };
+}
+
 function resendAgreement_(cfg, req, who, team) {
   if (!team.can('members')) throw new Error('You don’t have permission to send agreements.');
   var a = readDoc_(cfg, req.idToken, 'memberAgreements/' + encodeURIComponent(String(req.agreementId || '')));

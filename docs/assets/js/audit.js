@@ -40,6 +40,7 @@ export const ACTIONS = {
   'lift.delete': ['Lift expense deleted', 'units'],
   'settings.billing': ['Billing settings or rates changed', 'settings'],
   'audit.setting': ['Activity trail setting changed', 'settings'],
+  'agreements.archive': ['Signed agreements archive downloaded', 'settings'],
   'opening.import': ['Opening balances imported', 'settings'],
   'tally.import': ['Tally history imported', 'settings'],
   'fy.close': ['Financial year closed', 'settings'],

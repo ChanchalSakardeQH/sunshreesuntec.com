@@ -176,3 +176,15 @@ body.no-ledger .sheet.ledger-sheet { display: none; }
   .parts .sub { font-size: 9.5px; line-height: 1.25; }
   .basis { padding-top: 1mm; padding-bottom: 1mm; }
 }
+
+/* 3.40: a signed agreement */
+.agreement-sheet { font-size: 10.5pt; line-height: 1.45; color: #1b1f24; }
+.agreement-sheet h1 { font-size: 16pt; margin: 0 0 2mm; }
+.agreement-sheet h2 { font-size: 12pt; margin: 4mm 0 1.5mm; }
+.agreement-sheet .meta-line { color: #555; font-size: 9pt; }
+.agreement-sheet .clause { margin: 1.2mm 0; }
+.agreement-sheet .clause-no { display: inline-block; min-width: 9mm; font-weight: 600; }
+.agreement-sheet table { border-collapse: collapse; width: 100%; font-size: 9.5pt; }
+.agreement-sheet th, .agreement-sheet td { border: 1px solid #bbb; padding: 1mm 2mm; text-align: left; vertical-align: top; }
+.agreement-sheet th { width: 34%; background: #f3f3f3; }
+.agreement-sheet .ag-accept { border: 2px solid #333; padding: 2mm 4mm; margin-top: 5mm; break-inside: avoid; }

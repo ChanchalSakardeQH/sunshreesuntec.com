@@ -11,6 +11,7 @@ import { SELF_REGISTER_ROLES, rolePolicy, PERM_LABEL } from './staff.js';
 import { loadPastReceipts, preLedger } from './pastreceipts.js';
 import { loadAuditYears, listArchive, openArchiveDoc, archiveBlob, yearEndRows } from './archive.js';
 import { agreementHTML, declarationFor, requiredVersion } from './memberagreement.js';
+import { loadMyAgreements, istText, titleOf, KINDS } from './agreementsarchive.js';
 import { RATE_HISTORY } from './defaults.js';
 import { MEMBER_DOC_KINDS, DOC_STATUS, detailLines } from './memberdocs.js';
 import { TRANSFER_TYPES, DEFAULT_CHECKLISTS, caseProgress, openLetter, LETTERS, libraryFor } from './transfers.js';
@@ -887,6 +888,15 @@ function wirePayClaims() {
   });
 }
 
+/** 3.40: the agreements this person has accepted, each opening as accepted (print.html?agreement=…). */
+async function loadMySignedAgreements() {
+  const list = await loadMyAgreements(fb, fb.auth.currentUser.uid);
+  $('#my-ag-rows').innerHTML = list.map((x) => `<tr><td>${esc(istText(x.rec.acceptedAt))}</td><td>${esc(titleOf(x))}<span class="sub">${esc(KINDS[x.kind])}</span></td>
+    <td>${esc(x.rec.version)}</td><td>${esc(x.rec.signedName || '')}</td>
+    <td><a class="btn btn-small" href="print.html?agreement=${encodeURIComponent(`${x.kind}/${x.id}`)}" target="_blank" rel="noopener">View / print</a></td></tr>`).join('')
+    || '<tr><td colspan="5" class="empty">No agreements accepted on the portal yet.</td></tr>';
+}
+
 async function loadAccount() {
   const { F, db } = fb;
   const unitId = profile.unit;
@@ -894,6 +904,7 @@ async function loadAccount() {
   loadMyDocs().catch((err) => console.warn('unit documents', err));
   loadMyTransfers().catch((err) => console.warn('transfers', err));
   loadPayClaims().catch((err) => console.warn('payment reports', err));
+  loadMySignedAgreements().catch((err) => console.warn('signed agreements', err));
   loadInterestInfo().catch((err) => console.warn('interest info', err));
   $('#account-unit').textContent = unitLabel(unitId);
   $('#account-name').textContent = `${profile.name} · ${relationLabel(profile.relation)}`;

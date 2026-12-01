@@ -974,6 +974,23 @@
         <h3 class="mt-sm">Not accepted yet</h3>
         <div class="table-scroll"><table><thead><tr><th>Unit</th><th>Name</th><th>Email</th><th>Accepted</th></tr></thead><tbody id="ma-pending"></tbody></table></div>
       </details>
+      <!-- 3.40: every acceptance, kept for good, with the archive to download -->
+      <details class="callout ag-archive" id="ag-box" data-perm="committee">
+        <summary><strong>Signed agreements archive</strong> <span id="ag-status" class="muted"></span></summary>
+        <p>Every agreement accepted on the portal — member and tenant agreements, staff agreements and committee undertakings — with the full text as accepted and the record of acceptance. They are kept for good: nobody can change or delete them, also when a person’s access is later suspended or removed (shown under <em>Account today</em>).</p>
+        <form class="filters" id="ag-filters" onsubmit="return false">
+          <label>Agreement<select id="ag-kind"><option value="">All</option><option value="member">Member agreements</option><option value="tenant">Tenant agreements</option><option value="staff">Staff agreements</option><option value="committee">Committee undertakings</option></select></label>
+          <label>Account today<select id="ag-state"><option value="">Any</option><option value="active">Active</option><option value="gone">Suspended, removed or ended</option></select></label>
+          <label>Search<input type="search" id="ag-q" placeholder="name, unit, email…"></label>
+        </form>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="button" id="ag-zip">Download the archive (.zip)</button>
+          <span class="muted small-note">A copy is also saved in the Society’s Google Drive and emailed to the Society’s address.</span>
+        </div>
+        <p class="form-msg" id="ag-msg" role="alert"></p>
+        <div class="table-wrap"><table class="data ag-table"><thead><tr><th>Accepted on</th><th>Agreement</th><th>Name (signed as)</th><th>Unit / role</th><th>Email</th><th>Account today</th><th>PDF / email</th><th></th></tr></thead>
+          <tbody id="ag-rows"><tr><td colspan="8" class="empty">Open to load.</td></tr></tbody></table></div>
+      </details>
       <h2>Requests waiting</h2>
       <div class="table-scroll"><table>
         <thead><tr><th>Unit</th><th>Name</th><th>Mobile</th><th>Email</th><th>Requested</th><th></th></tr></thead>
@@ -1558,6 +1575,9 @@
       <h2>What I can access and update</h2>
       <div class="table-scroll"><table><thead><tr><th>Access</th><th>Allowed</th></tr></thead><tbody id="profile-perms"></tbody></table></div>
       <div id="profile-agreement" class="mt"></div>
+      <h2>My signed agreements</h2>
+      <p class="muted">Everything you have accepted on the portal, as you accepted it. Kept permanently by the Society.</p>
+      <div class="table-wrap"><table class="data"><thead><tr><th>Accepted on</th><th>Agreement</th><th>Version</th><th>Signed as</th><th></th></tr></thead><tbody id="profile-ag-rows"></tbody></table></div>
     </section>
 
     <!-- SETTINGS -->
@@ -1813,7 +1833,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 3.39.0</p>
+    <p class="muted mt" id="version-note">Software version 3.40.0</p>
   </main>
 
   <script src="assets/js/startcheck.js"></script>

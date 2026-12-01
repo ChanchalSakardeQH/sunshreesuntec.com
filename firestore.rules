@@ -158,6 +158,13 @@ service cloud.firestore {
       allow write: if isCommittee();
     }
 
+    // 3.40: the text of every published staff agreement version, kept for good.
+    match /staffAgreementVersions/{v} {
+      allow read: if isTeam();
+      allow create: if isCommittee() && request.resource.data.version is int && string(request.resource.data.version) == v;
+      allow update, delete: if false;
+    }
+
     match /staffAgreements/{id} {
       allow create: if signedIn() && isTeam()
         && request.resource.data.uid == request.auth.uid
