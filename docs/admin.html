@@ -931,9 +931,14 @@
         </form>
       </dialog>
       <details class="callout ma-box" id="ma-box">
-        <summary><strong>Member portal agreement</strong> <span id="ma-status" class="muted"></span></summary>
+        <summary><strong>Member and tenant agreements</strong> <span id="ma-status" class="muted"></span></summary>
         <p>Every approved member (new and existing) must accept the current version before using the portal. The accepted copy is saved as a PDF in the unit’s folder in the Society’s Google Drive (<em>Units › wing › unit › Agreements</em>) and emailed to the member with a copy to the Society. Publishing a new version asks everyone to accept again at their next visit.</p>
         <p class="callout warn-note"><strong>Before publishing:</strong> the text below is a draft prepared with the Maharashtra Co-operative Societies Act, 1960, the Rules and the model bye-laws in mind. Have it checked by the Society’s advocate, adjust it to the Society’s registered bye-laws, and adopt it by a Managing Committee resolution.</p>
+        <div class="ma-which" role="radiogroup" aria-label="Which agreement">
+          <label class="check"><input type="radio" name="ma-which" value="member" checked> <strong>Member agreement</strong> — owners, joint owners, family, caretakers</label>
+          <label class="check"><input type="radio" name="ma-which" value="tenant"> <strong>Tenant agreement</strong> — tenants and licensees (rent agreement, renewal, occupants, conduct, parking, damage)</label>
+          <p class="muted small-note" id="ma-which-note"></p>
+        </div>
         <form id="ma-edit" class="form" novalidate data-committee>
           <label>Title<input type="text" name="title" maxlength="140" required></label>
           <label>Introduction (blank line between paragraphs)<textarea name="intro" rows="5"></textarea></label>
@@ -1790,7 +1795,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 3.37.0</p>
+    <p class="muted mt" id="version-note">Software version 3.38.0</p>
   </main>
 
   <script src="assets/js/startcheck.js"></script>

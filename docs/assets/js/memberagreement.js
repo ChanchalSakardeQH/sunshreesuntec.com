@@ -259,6 +259,7 @@ export function agreementHTML(ag, person = {}, accepted = null) {
 /** The declaration shown above the signature: with the dues line when the agreement has the dues section (3.33). */
 export const DUES_DECLARATION = `I accept that the dues of my unit shown in the Society’s books, including arrears of earlier periods or of a previous owner, may be recovered on a detailed bill or statement, and that I may dispute any entry with proof within ${DUES_DAYS} days so that proven errors are corrected.`;
 export function declarationFor(ag) {
+  if (ag?.audience === 'tenant') return [...TENANT_DECLARATION];
   const has = (ag?.sections || []).some((x) => /^Dues of the unit/i.test(x.heading || ''));
   return has ? [MEMBER_DECLARATION[0], MEMBER_DECLARATION[1], DUES_DECLARATION, ...MEMBER_DECLARATION.slice(2)] : [...MEMBER_DECLARATION];
 }
@@ -267,4 +268,96 @@ export const MEMBER_DECLARATION = [
   'I will pay my dues on time and keep my unit’s records updated on the portal (title documents with Index II, rental agreements, police verification, occupant details), with physical copies at the Society office against acknowledgment.',
   'I will first write to the Society about any grievance, and will not defame the Society, its committee, staff or service personnel by any means, including social media.',
   'I consent to the Society keeping and using my personal data and documents as described in the agreement.'
+];
+
+/* ---------- 3.38: the tenant agreement (a separate agreement for tenants) ---------- */
+
+/** Who accepts the tenant agreement instead of the member agreement (once a tenant version is published). */
+export const TENANT_RELATIONS = ['tenant'];
+export const isTenant = (p) => TENANT_RELATIONS.includes(p?.relation);
+/** The version a person must accept: the tenant version for tenants when one is published, otherwise the member version. */
+export function requiredVersion(settings, p) {
+  const tv = Number(settings?.tenantVersion) || 0;
+  return isTenant(p) && tv ? tv : Number(settings?.version) || 0;
+}
+
+/**
+ * Draft for the Managing Committee: to be vetted by the Society's advocate against the registered bye-laws and the
+ * law (MCS Act 1960, the Maharashtra Rent Control Act 1999, police intimation orders) and adopted by resolution
+ * before it is published.
+ */
+export const DEFAULT_TENANT_AGREEMENT = {
+  title: 'Tenant Agreement and Undertaking',
+  audience: 'tenant',
+  intro: [
+    `This agreement is between ${SOCIETY.name} (“the Society”) and the tenant or licensee named below who occupies a flat, office or shop in the Society with the permission of its owner (“the Tenant”).`,
+    'It sets out the rules the Tenant agrees to follow while living or working in the Society, and the terms on which the Tenant may use the Society’s website and app. It does not make the Tenant a member of the Society, and it does not change the owner’s own responsibility to the Society under the registered bye-laws.'
+  ],
+  sections: [
+    { heading: 'Law, bye-laws and the owner’s responsibility', clauses: [
+      'The Tenant shall follow the registered bye-laws of the Society, the resolutions and rules of the General Body and the Managing Committee as notified from time to time, and the law in force.',
+      'The owner (member) of the unit remains responsible to the Society for the unit, its dues and the conduct of its occupants. The Society may inform the owner of any breach by the Tenant and ask the owner to take action.'
+    ] },
+    { heading: 'Rent agreement, renewal and police intimation', clauses: [
+      'Before occupying the unit, the Tenant shall give the Society a copy of the registered leave and licence (rent) agreement for the unit, and of the intimation of the tenancy given to the police as required by law.',
+      'Before the agreement ends, the Tenant shall give the Society a copy of the renewed agreement (and the police intimation for it) without fail. If it is not renewed, the Tenant shall inform the Society of the date of vacating the unit at least 15 days in advance.',
+      'Copies may be uploaded on the portal; the Society may ask to see the originals.'
+    ] },
+    { heading: 'Information about the Tenant and the occupants', clauses: [
+      'The Tenant has filled in, signed and given complete and true information about himself or herself and every person who will stay in or work from the unit: names, ages, mobile numbers, permanent address, photographs, identity proof, vehicle numbers and an emergency contact.',
+      'The Tenant shall inform the Society in writing before any change: a new person staying, a person leaving, a new vehicle or a change of mobile number or email.'
+    ] },
+    { heading: 'Who may stay, and use of the unit', clauses: [
+      'Only the persons declared to the Society shall stay in the unit. The Tenant shall not allow any other person to stay, shall not sub-let or share the unit, and shall never allow any person without valid identity or legal status to stay.',
+      'The unit shall be used only for the purpose permitted by its owner, the Society and the law. No business shall be run from a residential unit, and no unlawful, immoral or dangerous activity shall be carried on in any unit or anywhere in the Society premises.'
+    ] },
+    { heading: 'Neighbours, noise and conduct', clauses: [
+      'The Tenant and the occupants and visitors of the unit shall not disturb or cause nuisance to nearby residents by noise, music, quarrels, smells or in any other way, especially between 10 pm and 6 am.',
+      'Smoking and drinking alcohol are not permitted in the Society premises — the common areas, lobbies, staircases, lifts, terrace, garden, parking and open spaces — and the Tenant shall not cause nuisance to others by smoking or drinking within the unit.',
+      'No party, event, social or religious function or gathering, or playing of games, shall be held in the common areas, terrace, garden or parking of the Society, and no such activity shall be held in the unit in a way that disturbs others or crowds the Society premises.'
+    ] },
+    { heading: 'Cleanliness and waste', clauses: [
+      'The Tenant shall not throw dust, garbage, water or any article from the unit, the balconies or windows, or in the staircases, lifts, corridors, parking or open spaces of the Society.',
+      'Waste shall be kept segregated and handed over only as arranged by the Society.'
+    ] },
+    { heading: 'Water', clauses: [
+      'Water shall be used carefully and only for genuine needs of the unit. It shall not be wasted, sold or taken outside the unit.',
+      'The Tenant shall inform the Society and the owner at once of any leakage of a tap, pipe, tank, valve or drain in the unit or near it, and shall allow it to be repaired.'
+    ] },
+    { heading: 'Parking and vehicles', clauses: [
+      'The Tenant shall park only in the place allotted to the unit or permitted by the Society, in the way laid down in the Society’s parking rules, and only the vehicles declared to the Society.',
+      'The Tenant shall never park in another member’s parking, block any vehicle, gate, passage or fire exit, and shall not sit on, lean on, use or touch other persons’ vehicles.'
+    ] },
+    { heading: 'Committee, staff and residents', clauses: [
+      'The Tenant shall treat the members of the Managing Committee, the Society’s staff, security and service personnel and all residents with respect, and shall follow their reasonable instructions given under the Society’s rules.',
+      'Any complaint shall be made in writing to the Society; the Tenant shall not abuse, threaten or defame anyone, including on social media.'
+    ] },
+    { heading: 'Society property and alterations', clauses: [
+      'The Tenant shall not damage, misuse, remove or deface any property of the Society: the building, walls, lifts, pumps, tanks, pipes, wiring, lights, gates, CCTV, garden, fire equipment, notice boards or anything else.',
+      'The Tenant shall not make any alteration in the unit (flat, office or shop) or the building — to walls, beams, columns, slabs, plumbing, drainage, wiring, façade, balconies, doors, windows, grills or signboards — without the written permission of the owner and the Society, and the approvals required by law.'
+    ] },
+    { heading: 'Recovery of costs and damage', clauses: [
+      'If the Tenant, an occupant or a visitor of the unit damages any property of the Society or causes the Society any expense, the Society has the right to recover the full cost of repair or replacement and all expenses, from the Tenant and from the owner of the unit.',
+      'The amount may be charged to the account of the unit on a detailed bill with the details of the damage and the cost; the Tenant or the owner may dispute it in writing with proof within 10 days.'
+    ] },
+    { heading: 'Maintenance and other dues', clauses: [
+      'Where the Tenant has agreed with the owner to pay the maintenance charges of the unit, the Tenant shall pay them in full by the due date on the Society’s bills, quoting the unit and the bill number. The owner remains responsible to the Society for any amount not paid.',
+      'Charges payable by the Tenant for use of the Society’s facilities, and any amount recoverable under this agreement, shall be paid on time.'
+    ] },
+    { heading: 'Use of the Society’s website and app', clauses: [
+      'The Tenant shall use the portal only for the Tenant’s own unit, shall keep the sign-in private, and shall not copy, share or misuse any information of the Society or of other members.',
+      'The Society may keep and use the Tenant’s personal data and documents for the management of the Society and as required by law, and shall not share them with others except as required by law or with the owner of the unit.'
+    ] },
+    { heading: 'Breach', clauses: [
+      'If the Tenant breaks this agreement, the Society may give a written notice, inform the owner and ask the owner to act under the rent agreement, recover any costs, suspend the Tenant’s access to the portal and the Society’s facilities as permitted by the bye-laws, and inform the police of any unlawful activity.'
+    ] }
+  ],
+  closing: 'I have read this agreement, I have given complete and true information, and I agree to follow it for as long as I occupy the unit.'
+};
+
+export const TENANT_DECLARATION = [
+  'I have read the whole Tenant Agreement and Undertaking and I accept it.',
+  'I have given complete and true information about myself and everyone who will stay in or work from the unit, and I will give the rent agreement, its renewal and the police intimation to the Society without fail.',
+  'I will not disturb neighbours, throw garbage, waste water, smoke or drink in the Society premises, hold gatherings in the common areas, park in others’ places or damage the Society’s property, and I accept that the Society may recover the cost of any damage.',
+  'I consent to the Society keeping and using my personal data and documents as described in the agreement, and sharing them with the owner of the unit.'
 ];

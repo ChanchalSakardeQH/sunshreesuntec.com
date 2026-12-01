@@ -10,7 +10,7 @@ import { mergeLedger } from './accounts.js';
 import { SELF_REGISTER_ROLES, rolePolicy, PERM_LABEL } from './staff.js';
 import { loadPastReceipts, preLedger } from './pastreceipts.js';
 import { loadAuditYears, listArchive, openArchiveDoc, archiveBlob, yearEndRows } from './archive.js';
-import { agreementHTML, declarationFor } from './memberagreement.js';
+import { agreementHTML, declarationFor, requiredVersion } from './memberagreement.js';
 import { RATE_HISTORY } from './defaults.js';
 import { MEMBER_DOC_KINDS, DOC_STATUS, detailLines } from './memberdocs.js';
 import { TRANSFER_TYPES, DEFAULT_CHECKLISTS, caseProgress, openLetter, LETTERS, libraryFor } from './transfers.js';
@@ -442,7 +442,9 @@ async function loadMemberAgreement() {
   const { F, db } = fb;
   const s = await F.getDoc(F.doc(db, 'settings', 'memberAgreement'));
   if (!s.exists() || !s.data().version) return null;
-  const v = Number(s.data().version);
+  // 3.38: tenants accept the tenant agreement once one is published; everyone else the member agreement.
+  const v = requiredVersion(s.data(), profile);
+  if (!v) return null;
   const t = await F.getDoc(F.doc(db, 'memberAgreementVersions', String(v)));
   return t.exists() ? { ...t.data(), version: v } : null;
 }

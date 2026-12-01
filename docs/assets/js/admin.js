@@ -41,7 +41,7 @@ import { collectSettings, checkSettingsFile, compareSettings, restoreSettings, s
 import { LIB_CATEGORIES, LIB_LANGS, LIB_TYPES, LIB_MAX_BYTES, pdfWords, wordList, saveIndex, setIndexPublic, loadIndex, forgetIndex, searchLibrary, fmtSize, extOf } from './library.js';
 import { POSTS, SINGLE_POSTS, M20_DAYS, DEFAULT_UNDERTAKING, m20Status, undertakingFor, addYears, addDays as cAddDays } from './committee.js';
 import { PREREG_MESSAGE, REMINDER_KINDS, REMINDER_SCRIPT_NEEDED, fillReminder, waNumber, tenDigits, validEmail, waLink, mailLink } from './reminders.js';
-import { DEFAULT_MEMBER_AGREEMENT, DUES_SECTION, agreementHTML as memberAgreementHTML, sectionsToText, textToSections } from './memberagreement.js';
+import { DEFAULT_MEMBER_AGREEMENT, DEFAULT_TENANT_AGREEMENT, DUES_SECTION, agreementHTML as memberAgreementHTML, sectionsToText, textToSections, requiredVersion, isTenant } from './memberagreement.js';
 import { MEMBER_DOC_KINDS, DOC_STATUS, detailLines } from './memberdocs.js';
 import { initCorrespondence, loadCorrespondence, lettersForUnit, statusText as letterStatus } from './correspondence.js';
 import { RECORD_FOLDER, TARIFFS, TAX_USES, commercialSigns, uploadUnitScans, backupUnitToDrive, compareWithBackup, restoreMissing } from './unitfiles.js';
@@ -1694,7 +1694,7 @@ function rmTemplate(kind = rmKind) { return rmSaved[kind] || REMINDER_KINDS[kind
 function rmCandidates(kind) {
   const days = Number($('#rm-days').value) || 60, now = Date.now();
   if (kind === 'agreement') {
-    return rmAgV ? rmAppr.filter((p) => Number(p.agreementVersion) !== rmAgV).map((p) => ({ ...p, unitLabel: memberUnitLabel(p.unit),
+    return rmAgV ? rmAppr.filter((p) => Number(p.agreementVersion) !== agV(p)).map((p) => ({ ...p, unitLabel: memberUnitLabel(p.unit),
       status: p.agreementVersion ? `Accepted version ${p.agreementVersion} only` : 'Not accepted', seen: lastVisit(p) })) : [];
   }
   if (kind === 'visit') {
@@ -4824,28 +4824,43 @@ async function resendAgreement(id, btn, msg = $('#uf-mdocs-msg'), after = async 
 }
 
 /* ---------- Members tab: the member portal agreement (3.13) ---------- */
-let maCurrent = null, maFilled = false;
+// 3.38: two agreements — members (owners, family, caretakers) and tenants. Each has its own current version in
+// settings/memberAgreement (version, tenantVersion); version numbers are shared, so each published text keeps its number.
+let maCurrent = null, maFilled = false, maSettings = {}, maAud = 'member';
+const maCur = { member: null, tenant: null };
+/** The version this person must accept (tenants: the tenant agreement once published). */
+const agV = (p) => requiredVersion(maSettings, p);
+const maDefault = () => (maAud === 'tenant' ? DEFAULT_TENANT_AGREEMENT : DEFAULT_MEMBER_AGREEMENT);
 async function loadMemberAgreementBox(appr) {
   const { F, db } = fb;
   const s = await F.getDoc(F.doc(db, 'settings', 'memberAgreement')).catch(() => null);
-  const v = s?.exists() ? Number(s.data().version) || 0 : 0;
-  maCurrent = null;
-  if (v) {
-    const t = await F.getDoc(F.doc(db, 'memberAgreementVersions', String(v))).catch(() => null);
-    maCurrent = t?.exists() ? { ...t.data(), version: v } : { version: v };
+  maSettings = s?.exists() ? s.data() : {};
+  const v = Number(maSettings.version) || 0, tv = Number(maSettings.tenantVersion) || 0;
+  for (const [k, n] of [['member', v], ['tenant', tv]]) {
+    maCur[k] = null;
+    if (n) {
+      const t = await F.getDoc(F.doc(db, 'memberAgreementVersions', String(n))).catch(() => null);
+      maCur[k] = t?.exists() ? { ...t.data(), version: n } : { version: n };
+    }
   }
-  const done = appr.filter((p) => v && Number(p.agreementVersion) === v);
-  $('#ma-status').textContent = v ? `· version ${v} published${maCurrent?.publishedOn ? ` on ${dd(maCurrent.publishedOn)}` : ''} · accepted by ${done.length} of ${appr.length} approved members`
-    : '· not published yet: members are not asked to accept anything';
+  maCurrent = maCur[maAud];
+  const tenants = appr.filter(isTenant), others = appr.filter((p) => !isTenant(p));
+  const accepted = (list) => list.filter((p) => agV(p) && Number(p.agreementVersion) === agV(p)).length;
+  $('#ma-status').textContent = !v ? '· not published yet: members are not asked to accept anything'
+    : `· members: version ${v}${maCur.member?.publishedOn ? ` of ${dd(maCur.member.publishedOn)}` : ''}, accepted by ${accepted(others)} of ${others.length}`
+      + ` · tenants: ${tv ? `version ${tv}${maCur.tenant?.publishedOn ? ` of ${dd(maCur.tenant.publishedOn)}` : ''}, accepted by ${accepted(tenants)} of ${tenants.length}` : `no tenant agreement yet (they accept the member agreement)`}`;
+  $('#ma-which-note').textContent = maAud === 'tenant'
+    ? (tv ? `Tenant agreement version ${tv} is in force. Publishing makes a new version that every approved tenant accepts at their next visit.` : 'Not published yet: until it is, tenants accept the member agreement. Once published, every approved tenant is asked to accept it at their next visit.')
+    : 'Accepted by everyone who is not a tenant (and by tenants until a tenant agreement is published).';
   $('#ma-pending').innerHTML = !v ? '<tr><td colspan="4" class="empty">Publish the agreement first.</td></tr>'
-    : appr.filter((p) => Number(p.agreementVersion) !== v).map((p) => `<tr><td>${esc(memberUnitLabel(p.unit))}</td><td>${esc(p.name)}</td><td>${esc(p.email)}</td>
-      <td>${p.agreementVersion ? `Version ${esc(p.agreementVersion)} only` : 'Not yet'}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Every approved member has accepted the current version.</td></tr>';
+    : appr.filter((p) => Number(p.agreementVersion) !== agV(p)).map((p) => `<tr><td>${esc(memberUnitLabel(p.unit))}</td><td>${esc(p.name)}${isTenant(p) ? '<span class="sub">Tenant</span>' : ''}</td><td>${esc(p.email)}</td>
+      <td>${p.agreementVersion ? `Version ${esc(p.agreementVersion)} only` : 'Not yet'}<span class="sub">needs version ${agV(p)} (${isTenant(p) && tv ? 'tenant' : 'member'} agreement)</span></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Everyone approved has accepted their current agreement.</td></tr>';
   const f = $('#ma-edit');
-  if (!maFilled) { fillMaForm(maCurrent?.sections ? maCurrent : DEFAULT_MEMBER_AGREEMENT); maFilled = true; }
+  if (!maFilled) { fillMaForm(maCurrent?.sections ? maCurrent : maDefault()); maFilled = true; }
   const committee = canDo('committee');
   $$('input, textarea', f).forEach((x) => (x.readOnly = !committee));
-  $('#ma-publish').hidden = !committee; $('#ma-reset').hidden = !committee; $('#ma-dues').hidden = !committee;
-  $('#ma-publish').textContent = `Publish as version ${v + 1}`;
+  $('#ma-publish').hidden = !committee; $('#ma-reset').hidden = !committee; $('#ma-dues').hidden = !committee || maAud === 'tenant';
+  $('#ma-publish').textContent = `Publish the ${maAud === 'tenant' ? 'tenant' : 'member'} agreement as version ${Math.max(v, tv) + 1}`;
   return v;
 }
 function fillMaForm(ag) {
@@ -4864,14 +4879,17 @@ async function publishMemberAgreement(e) {
   e.preventDefault();
   const f = e.currentTarget, ag = readMaForm();
   if (ag.title.length < 5 || !ag.sections.length || !ag.closing) return setMsg(f, 'The title, at least one section with clauses, and the closing statement are needed.');
-  const v = (maCurrent?.version || 0) + 1;
-  if (!confirm(`Publish version ${v}? Every approved member will be asked to accept it at their next visit, and a copy of each acceptance will be saved and emailed.`)) return;
+  const v = Math.max(Number(maSettings.version) || 0, Number(maSettings.tenantVersion) || 0) + 1;
+  const tenant = maAud === 'tenant';
+  if (tenant && !Number(maSettings.version)) return setMsg(f, 'Publish the member agreement first; the tenant agreement is published after it.');
+  if (!confirm(`Publish the ${tenant ? 'tenant' : 'member'} agreement as version ${v}? Every approved ${tenant ? 'tenant' : 'member'}${tenant ? '' : ' (and every tenant, if no tenant agreement is published)'} will be asked to accept it at their next visit, and a copy of each acceptance will be saved and emailed.`)) return;
   const { F, db } = fb;
   await busy($('#ma-publish'), async () => {
     try {
       const batch = F.writeBatch(db);
-      batch.set(F.doc(db, 'memberAgreementVersions', String(v)), { ...ag, version: v, publishedOn: todayIST(), publishedAt: F.serverTimestamp(), publishedBy: uid, publishedByName: me?.name || '' });
-      batch.set(F.doc(db, 'settings', 'memberAgreement'), { version: v, title: ag.title, publishedAt: F.serverTimestamp(), publishedBy: uid });
+      batch.set(F.doc(db, 'memberAgreementVersions', String(v)), { ...ag, audience: tenant ? 'tenant' : 'member', version: v, publishedOn: todayIST(), publishedAt: F.serverTimestamp(), publishedBy: uid, publishedByName: me?.name || '' });
+      batch.set(F.doc(db, 'settings', 'memberAgreement'), tenant ? { tenantVersion: v, tenantTitle: ag.title, tenantPublishedAt: F.serverTimestamp(), tenantPublishedBy: uid }
+        : { version: v, title: ag.title, publishedAt: F.serverTimestamp(), publishedBy: uid }, { merge: true });
       await batch.commit();
       maFilled = false;
       setMsg(f, `Version ${v} published.`, true);
@@ -4880,7 +4898,8 @@ async function publishMemberAgreement(e) {
   });
 }
 let memberAgreementRecs = new Map();
-function agreementCell(p, v, rec) {
+function agreementCell(p, v0, rec) {
+  const v = v0 ? agV(p) : 0;
   if (!v) return '<span class="muted">—</span>';
   if (Number(p.agreementVersion) !== v) return `<span class="ag-no">Not yet</span>${p.agreementVersion ? `<span class="sub">accepted v${esc(p.agreementVersion)}</span>` : ''}`;
   const mail = !rec ? '' : rec.emailed ? `<span class="ag-mail ok">✉ Copy emailed${rec.resentAt ? ' again' : ''}</span>`
@@ -4894,7 +4913,7 @@ async function checkAgreementMail(appr, v) {
   const box = $('#ma-mail-note');
   if (!v) { box.hidden = true; return; }
   await loadDriveCfg(fb);
-  const failed = appr.filter((p) => Number(p.agreementVersion) === v && memberAgreementRecs.get(p.agreementId) && !memberAgreementRecs.get(p.agreementId).emailed);
+  const failed = appr.filter((p) => Number(p.agreementVersion) === agV(p) && memberAgreementRecs.get(p.agreementId) && !memberAgreementRecs.get(p.agreementId).emailed);
   const ver = driveReady() ? await driveScriptVersion() : -1;
   const lines = [];
   if (ver === -1) lines.push('The Society’s Google Drive isn’t connected, so accepted agreements can’t be saved or emailed. Connect it in Expenses → Set-up.');
@@ -5010,7 +5029,8 @@ function wireUnitFile() {
   $('#ma-edit').addEventListener('submit', (e) => publishMemberAgreement(e));
   $('#ma-preview').addEventListener('click', () => {
     const d = $('#ma-preview-doc');
-    d.innerHTML = memberAgreementHTML({ ...readMaForm(), version: (maCurrent?.version || 0) + 1 }, { name: 'Member’s name', unit: 'C 202 (C Wing)', relation: 'owner', email: 'member@example.com' });
+    d.innerHTML = memberAgreementHTML({ ...readMaForm(), version: Math.max(Number(maSettings.version) || 0, Number(maSettings.tenantVersion) || 0) + 1 },
+      maAud === 'tenant' ? { name: 'Tenant’s name', unit: 'C 202 (C Wing)', relation: 'tenant', email: 'tenant@example.com' } : { name: 'Member’s name', unit: 'C 202 (C Wing)', relation: 'owner', email: 'member@example.com' });
     d.hidden = false;
     d.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
@@ -5023,7 +5043,12 @@ function wireUnitFile() {
     f.body.value = sectionsToText(secs);
     setMsg(f, 'Added after “Maintenance charges, payments and financial records”. Members will also confirm it in the declaration above their signature. Preview it, have it checked, then publish as a new version.', true);
   });
-  $('#ma-reset').addEventListener('click', () => { if (confirm('Replace the text in the editor with the draft? Nothing is published until you press Publish.')) fillMaForm(DEFAULT_MEMBER_AGREEMENT); });
+  $('#ma-reset').addEventListener('click', () => { if (confirm('Replace the text in the editor with the draft? Nothing is published until you press Publish.')) fillMaForm(maDefault()); });
+  // 3.38: switch the editor between the member and the tenant agreement (unpublished edits are discarded).
+  $$('input[name=ma-which]').forEach((r) => r.addEventListener('change', async () => {
+    maAud = r.value; maFilled = false; $('#ma-preview-doc').hidden = true; setMsg($('#ma-edit'), '');
+    await loadMemberAgreementBox(rmAppr).catch((err) => console.warn('member agreement', err));
+  }));
   $('#uf-backup-now').addEventListener('click', (e) => busy(e.currentTarget, async () => {
     $('#uf-backup').textContent = 'Google Drive backup: saving…';
     try { await backupThisUnit(fileUnit, { loud: true }); } catch (err) { $('#uf-backup').textContent = `Google Drive backup: ${errorText(err)}`; }

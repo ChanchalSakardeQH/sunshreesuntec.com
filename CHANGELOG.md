@@ -6,6 +6,60 @@ Every change to how an amount is calculated is listed under **Billing rules** so
 
 ---
 
+## [3.38.0] – 2026-12-01 – A separate Tenant Agreement and Undertaking
+
+### Added
+- **Tenant agreement**, separate from the member agreement, accepted on the portal by everyone registered as **Tenant**. Owners, joint owners, family members and caretakers keep the member agreement. Draft *Tenant Agreement and Undertaking* (14 sections):
+  1. law, bye-laws and the owner's continuing responsibility;
+  2. **rent agreement** copy before occupying, the **renewal submitted without fail** before expiry, police intimation, 15 days' notice of vacating;
+  3. **complete, true and signed information** about the tenant and every occupant (ID, photos, vehicles, emergency contact), changes reported in advance;
+  4. **only declared persons may stay; never an illegal person**; no sub-letting; **no business** in a residential unit, nothing unlawful;
+  5. **do not disturb nearby residents**; **no smoking or drinking** in the Society premises and no nuisance from the unit; **no parties, events, social or religious functions or games** in the common areas;
+  6. **no dust or garbage** thrown anywhere in the premises; waste segregated;
+  7. **water used genuinely; leakages reported** at once to the Society and the owner;
+  8. **park properly** as per the Society's rules; **never in another member's parking**; **not sitting on or touching others' vehicles**;
+  9. **respect for the committee, staff** and residents;
+  10. **no damage to Society property; no alteration** of the unit (flat, office, shop) or the building without written permission;
+  11. **the Society recovers all costs of any damage** (from the tenant and the owner, on a detailed bill, 10 days to dispute);
+  12. **maintenance paid on time** where the tenant pays it (the owner stays liable);
+  13. portal use and personal data;
+  14. breach.
+  - Its own declaration above the signature (4 lines: read and accepted; true information and rent agreement / renewal without fail; conduct, parking, damage recovery; data).
+- **Accounts → Members → Member and tenant agreements:** choose *Member agreement* or *Tenant agreement* to edit, preview and publish. The status shows both (version, date, accepted by n of n); *Not accepted yet* says which agreement each person needs; the *Agreement* column and the reminder e-mails follow the same rule.
+- Until a tenant agreement is published, tenants accept the member agreement as before. Publishing a tenant version asks only tenants to accept; publishing a member version asks everyone else (version numbers are shared, so each text keeps its own number).
+- Google Drive script **v17** (optional): the accepted tenant agreement is saved as *“C 202 Tenant agreement v4 – …pdf”* and the email says *Tenant Agreement and Undertaking*. With v16 the PDF is correct but the email calls it the member portal agreement.
+
+Tenants also confirm a 4-line declaration of their own above their signature.
+
+**How it works:**
+
+- Under Members → **Member and tenant agreements**, choose **Tenant agreement** to edit, preview and publish it.
+- The status line shows both agreements and how many have accepted each. The "Not accepted yet" list says which agreement each person still needs.
+- Publishing the tenant agreement asks only tenants to accept. Publishing a new member agreement asks everyone else.
+- Until a tenant agreement is published, tenants keep accepting the member agreement as now, so nothing changes until you're ready.
+
+**Two points for the advocate.** The attached PDF is the full draft for review.
+
+- **Inside the flat:** I worded smoking, drinking and religious or social events as rules for the Society premises and common areas. Inside the unit, the draft only forbids nuisance to others. A Society usually can't ban these inside a private flat.
+- **Damage costs:** the draft recovers them from both the tenant and the owner, because the owner stays responsible to the Society under the bye-laws.
+
+**To make it live:**
+
+1. Upload the 13 files and **publish `firestore.rules`**. The footer should show **Software version 3.38.0**.
+2. Updating the Google Drive script (`Code.gs`, version 17) is optional. With it, the tenant's PDF file and email are called "Tenant agreement" instead of "member portal agreement". It works either way.
+3. After the advocate's review and a committee resolution, publish it under Members → Member and tenant agreements → **Tenant agreement**.
+
+### Changed
+- Database rules: the version a person must accept is the tenant version for tenants once published (`settings/memberAgreement.tenantVersion`), otherwise the member version. **Publish the rules.**
+
+### Notes
+- The tenant text is a draft: have the Society's advocate check it against the registered bye-laws and the law — in particular the limits on what a Society may require inside a unit (smoking, drinking, religious functions are worded for the premises and for nuisance), recovery from tenants as well as owners, and police intimation — and adopt it by Managing Committee resolution before publishing.
+
+### Tested
+- New suite t338 (18 checks): tenant draft covers every requested point; dues button only for members; preview; publishing the tenant agreement keeps the member version; only the tenant is pending and is asked, with the tenant declaration; the owner isn't; a later member version asks owners but not the tenant; without a tenant agreement tenants accept the member agreement. Drive script: tenant file name, PDF and email (192 checks). All earlier suites pass.
+
+---
+
 ## [3.37.0] – 2026-11-30 – Display: themes and text size for every visitor, without signing in
 
 ### Added

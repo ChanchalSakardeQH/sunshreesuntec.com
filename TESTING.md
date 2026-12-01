@@ -203,6 +203,15 @@ Tick each line. If anything differs from **Expected**, note the step and send a 
 | 1 | Bills → Charges to recover → Deemed Conveyance Legal Fee → ₹6,500 for all → on the bills of next month | Listed as waiting; next month's bills have the line |
 | 2 | Legal Notice & Recovery Expenses → the units of a notice at ₹350 → debit now | Ledger entries; balances up by ₹350 |
 
+### Tenant agreement (3.38)
+| # | Do | Expected |
+|---|---|---|
+| 1 | Members → Member and tenant agreements → *Tenant agreement* | The tenant draft in the editor; *Publish the tenant agreement as version n* |
+| 2 | Preview, then publish (test copy) | Status: tenants version n; only tenants listed under *Not accepted yet* |
+| 3 | Sign in as a test tenant | Asked to accept the *Tenant Agreement and Undertaking*, with its own declaration |
+| 4 | Sign in as a test owner | Not asked again |
+| 5 | After accepting, open the unit's Drive folder › Agreements | *Unit Tenant agreement vn – name – date.pdf* (script v17); email to the tenant, copy to the Society |
+
 ### Display: themes and text size (3.37)
 | # | Do | Expected |
 |---|---|---|

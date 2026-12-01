@@ -85,6 +85,13 @@ service cloud.firestore {
     // 3.13: an approved member of that unit (full or basic access), for the unit's documents.
     function memberOf(unitId) { return approvedMember() && profile().unit == unitId; }
     function memberAgreementVersion() { return get(/databases/$(database)/documents/settings/memberAgreement).data.version; }
+    // 3.38: tenants accept the tenant agreement once one is published (tenantVersion); everyone else the member agreement.
+    function requiredAgreementVersion() {
+      return profile().get('relation', '') == 'tenant'
+          && get(/databases/$(database)/documents/settings/memberAgreement).data.get('tenantVersion', 0) > 0
+        ? get(/databases/$(database)/documents/settings/memberAgreement).data.tenantVersion
+        : memberAgreementVersion();
+    }
     function changes() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     // Books closed up to this date (end of the last closed financial year); '' = nothing closed.
@@ -193,9 +200,9 @@ service cloud.firestore {
         // 3.13: the member records their acceptance of the current portal agreement (written in the same batch).
         || (signedIn() && request.auth.uid == uid && resource.data.status == 'approved'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['agreementVersion', 'agreementAcceptedAt', 'agreementId'])
-            && request.resource.data.agreementVersion == memberAgreementVersion()
+            && request.resource.data.agreementVersion == requiredAgreementVersion()
             && request.resource.data.agreementAcceptedAt == request.time
-            && request.resource.data.agreementId == uid + '_v' + string(memberAgreementVersion())
+            && request.resource.data.agreementId == uid + '_v' + string(requiredAgreementVersion())
             && existsAfter(/databases/$(database)/documents/memberAgreements/$(request.resource.data.agreementId)))
         // 3.16: the member's last visit (at most once a day), so the committee can remind those who don't visit.
         || (signedIn() && request.auth.uid == uid && resource.data.status == 'approved'
@@ -226,11 +233,11 @@ service cloud.firestore {
     match /memberAgreements/{id} {
       allow read: if (signedIn() && resource.data.uid == request.auth.uid) || perm('members') || perm('view');
       allow create: if approvedMember()
-        && id == request.auth.uid + '_v' + string(memberAgreementVersion())
+        && id == request.auth.uid + '_v' + string(requiredAgreementVersion())
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.unit == profile().unit
-        && request.resource.data.version == memberAgreementVersion()
+        && request.resource.data.version == requiredAgreementVersion()
         && request.resource.data.acceptedAt == request.time
         && request.resource.data.signedName is string && request.resource.data.signedName.size() >= 3 && request.resource.data.signedName.size() <= 120
         && request.resource.data.confirmations is list && request.resource.data.confirmations.size() >= 3;

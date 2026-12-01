@@ -96,7 +96,7 @@ function config_() {
 function doGet() {
   var test = false;
   try { test = config_().test; } catch (e) { /* not set up */ }
-  return json_({ ok: true, service: 'Sunshree Suntec records', version: 16, test: test });
+  return json_({ ok: true, service: 'Sunshree Suntec records', version: 17, test: test });
 }
 
 function doPost(e) {
@@ -688,22 +688,25 @@ function archiveAgreement_(cfg, idToken, id, a, again) {
   a.ref = id;
   var ver = readDoc_(cfg, idToken, 'memberAgreementVersions/' + encodeURIComponent(String(a.version)));
   if (!ver) throw new Error('The agreement text (version ' + a.version + ') was not found.');
-  var name = cleanName_(a.unitLabel + ' Portal agreement v' + a.version + ' - ' + a.signedName + ' - ' + String(a.acceptedOn || '').slice(0, 10) + '.pdf');
+  // v17 (website 3.38): the tenant agreement is named as such in the file name and the email.
+  var isTenantAg = String(ver.audience || '') === 'tenant';
+  var agTitle = String(ver.title || (isTenantAg ? 'Tenant Agreement and Undertaking' : 'Member Portal Use Agreement'));
+  var name = cleanName_(a.unitLabel + (isTenantAg ? ' Tenant agreement v' : ' Portal agreement v') + a.version + ' - ' + a.signedName + ' - ' + String(a.acceptedOn || '').slice(0, 10) + '.pdf');
   var folder = child_(memberUnitFolder_(cfg, a.unit, a.unitLabel, a.wing), 'Agreements');
   var file, it = folder.getFilesByName(name);
   if (it.hasNext()) file = it.next();
   else {
     var pdf = Utilities.newBlob(agreementHtml_(ver, a), 'text/html', 'agreement.html').getAs('application/pdf').setName(name);
     file = folder.createFile(pdf);
-    file.setDescription('Member portal agreement accepted electronically by ' + a.signedName + ' <' + a.email + '>, ' + a.unitLabel + ', version ' + a.version + '.');
+    file.setDescription(agTitle + ' accepted electronically by ' + a.signedName + ' <' + a.email + '>, ' + a.unitLabel + ', version ' + a.version + '.');
   }
   var society = Session.getEffectiveUser().getEmail(), emailed = false, note = '';
   try {
     if (MailApp.getRemainingDailyQuota() < 1) throw new Error('Daily email limit reached; send it again tomorrow.');
     sendMail_(cfg, {
       to: a.email, cc: society, name: 'Sunshree Suntec CHS', replyTo: society,
-      subject: 'Your member portal agreement – ' + a.unitLabel + ' – Sunshree Suntec CHS',
-      htmlBody: '<p>Dear ' + esc_(a.signedName) + ',</p><p>Thank you for accepting the Member Portal Use Agreement (version ' + a.version + ') for unit ' + esc_(a.unitLabel) +
+      subject: (isTenantAg ? 'Your tenant agreement – ' : 'Your member portal agreement – ') + a.unitLabel + ' – Sunshree Suntec CHS',
+      htmlBody: '<p>Dear ' + esc_(a.signedName) + ',</p><p>Thank you for accepting the ' + esc_(agTitle) + ' (version ' + a.version + ') for unit ' + esc_(a.unitLabel) +
         ' on ' + esc_(a.acceptedText || '') + '. A copy is attached for your records and is kept in the Society’s records for your unit.</p>' +
         '<p>Please visit <a href="https://www.sunshreesuntec.com">www.sunshreesuntec.com</a> regularly for your bills, receipts and the Society’s notices, and upload your unit’s documents under <em>My unit’s documents</em>.</p>' +
         '<p>Managing Committee<br>Sunshree Suntec Co-operative Housing Society Ltd.<br>' + esc_(society) + '</p>',
