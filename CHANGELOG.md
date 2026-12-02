@@ -6,6 +6,28 @@ Every change to how an amount is calculated is listed under **Billing rules** so
 
 ---
 
+## [3.40.1] – 2026-12-02 – No personal email address in emails to members
+
+### Fixed
+- Reminder and invitation emails sent from the Society's account ended with *“Sent by ...@gmail.com (Treasurer) for the Managing Committee…”*: when the sender's admin record has no name, the Drive script used their sign-in email. The footer now names only the office: *“Sent by the Treasurer for the Managing Committee of Sunshree Suntec CHS. Reply to this email to reach the Society.”* Replies still go to the Society's address.
+- The sign-off of the emails about accounts-access applications and reported payments never shows an email address (name and office, or only the office).
+- On the website, the `{sign}` of reminder messages and the sign-off of approval / removal messages never use an email address either.
+- Drive script **v19** (needed for the footer fix: Deploy → Manage deployments → Edit → New version).
+- Ledger pages printed with a bill (3.35): a charge taken off the bill after its date (the correction is then dated that day) is now included, so the ledger's closing balance still equals the revised bill.
+
+removed your personal email from member emails; it's fixed in website 3.40.1 and the updated Google Drive script (version 19). Your admin record has no name saved, so the Drive script was falling back to your sign-in email. The footer now names only the office:
+
+> Sent by the Treasurer for the Managing Committee of Sunshree Suntec CHS. Reply to this email to reach the Society.
+
+Replies still go to [sunshreesuntec@gmail.com](mailto:sunshreesuntec@gmail.com). The emails sent when an application or a reported payment is decided never show an email address either. The website's own "Regards, …" sign-off at the end of a reminder message now does the same: it shows your name if one is saved, otherwise just "Treasurer".
+
+While testing I also found and fixed a problem in the ledger pages printed with a bill. If a charge was taken off a bill after its date, the ledger left that correction out, so its closing balance wouldn't match the revised bill. It's included now.
+
+### Tested
+- Drive script: footer with the office only (197 checks; two backup-list checks made independent of today's date). Sign-off with an email-like, empty or real name. All browser suites pass.
+
+---
+
 ## [3.40.0] – 2026-12-01 – Signed agreements: everyone sees their own; a permanent archive for the committee
 
 ### Added
@@ -29,35 +51,6 @@ Every change to how an amount is calculated is listed under **Billing rules** so
 
 ### Tested
 - New suite t340 (24 checks): member, tenant and staff see only their own; opening shows the text, declarations and record of acceptance; archive lists all six test acceptances with removed / suspended accounts and a missing old text; filters; the staff text in force kept on opening; the zip (name with time, index.csv / index.json, a page per agreement in its folder, versions, README); the same zip sent to the Drive script and the message; activity entry; an older script; staff can't see the archive; publishing a staff version keeps both texts. Drive script: saved in *Agreements archive*, emailed with the zip attached, staff refused, other files refused (196 checks). All earlier suites pass.
-
-
-
-Version 3.40.0 lets every signed-in user see what they signed, keeps every agreement permanently, and gives web admins a time-stamped zip that is also emailed to the Society. All tests pass on test data; the new database rules couldn't be tested here.
-
-**Each user's own agreements:** members and tenants get a **My signed agreements** list on the member page. Staff and committee get the same list under **My profile**. **View / print** opens the agreement exactly as accepted (see the attached `t340-signed.pdf`):
-
-- the full text of that version and the declarations they made;
-- a **record of acceptance**: signed name, Google email, unit, owner, tenant or role, version, the exact time (India time, recorded by the database), device, database reference, the PDF copy in Drive, and the email sent.
-
-**Kept for life:** member and tenant agreements, staff agreements and committee undertakings can't be changed or deleted by anyone, even when a login is suspended, rejected or removed. One gap is now fixed: publishing a new staff agreement used to overwrite the old wording. Every staff version is now kept, and each staff acceptance stores the exact text signed.
-
-**For web admins:** Members → **Signed agreements archive** (committee only) lists every acceptance, with an **Account today** column that marks people who have since been suspended or removed. **Download the archive (.zip)** gives a file named with the time, e.g. `signed-agreements-archive-20261201-104236-IST.zip`. Inside:
-
-- an index of every acceptance with all its details, as a CSV that opens in Excel and as JSON;
-- each signed agreement as a page that opens in any browser;
-- the text of every published version, and a README.
-
-**Email to the Society:** after each download, the zip is saved in Drive under **Agreements archive** and emailed to **[sunshreesuntec@gmail.com](mailto:sunshreesuntec@gmail.com)** with the zip attached. The email says who downloaded it, when, and how many agreements it holds; above 20 MB it sends a Drive link instead of the attachment. Each download is also logged in the Activity trail.
-
-**One gap:** staff acceptances made before this update kept only the version number, not the wording. If any of those versions has since been replaced, the archive marks them **text not kept**, and the office's paper copy is the record for those.
-
-**To make it live:**
-
-1. Upload the 17 files and **publish `firestore.rules`**. The footer should show **Software version 3.40.0**.
-2. **Update the Drive script to version 18**: paste the new `Code.gs`, then Deploy → Manage deployments → Edit → New version. Without it the zip still downloads, but no Drive copy is saved and no email is sent, and the page says so.
-3. Open the archive once as a committee member. That saves the staff agreement currently in force as a kept version.
-
-
 
 ---
 

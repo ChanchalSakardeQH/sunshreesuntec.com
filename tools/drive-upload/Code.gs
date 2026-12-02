@@ -96,7 +96,7 @@ function config_() {
 function doGet() {
   var test = false;
   try { test = config_().test; } catch (e) { /* not set up */ }
-  return json_({ ok: true, service: 'Sunshree Suntec records', version: 18, test: test });
+  return json_({ ok: true, service: 'Sunshree Suntec records', version: 19, test: test });
 }
 
 function doPost(e) {
@@ -752,6 +752,13 @@ function archiveAgreement_(cfg, idToken, id, a, again) {
   return out;
 }
 
+/** v19: the sign-off in emails to members — a name and the office, never an email address. */
+function signOff_(name, role, team) {
+  var n = String(name || (team && team.name) || '').trim();
+  if (n.indexOf('@') >= 0) n = '';
+  return (n ? n + ', ' : '') + (role || 'Managing Committee');
+}
+
 /** Reminders and invitations to members, from the Society's account (3.16). Each email goes separately; nobody sees the others. */
 function memberMail_(cfg, req, who, team) {
   if (!team.can('members')) throw new Error('You don’t have permission to send reminders to members.');
@@ -770,7 +777,8 @@ function memberMail_(cfg, req, who, team) {
       // 3.28: a copy to the Society's own mailbox (cc), so each email sent to a member is on record there.
       sendMail_(cfg, { to: to, cc: to.toLowerCase() === society.toLowerCase() ? '' : society, name: 'Sunshree Suntec CHS', replyTo: society, subject: subject, body: body,
         htmlBody: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5">' + html +
-          '<p style="color:#777;font-size:12px;margin-top:18px">Sent by ' + esc_(team.name) + ' (' + esc_(team.role) + ') for the Managing Committee of Sunshree Suntec CHS. Reply to this email to reach the Society.</p></div>' });
+          // v19: no personal name or email of the sender in emails to members — only the office held
+          '<p style="color:#777;font-size:12px;margin-top:18px">Sent ' + (team.role ? 'by the ' + esc_(team.role) + ' ' : '') + 'for the Managing Committee of Sunshree Suntec CHS. Reply to this email to reach the Society.</p></div>' });
       sent.push(to);
     } catch (e) { failed.push({ to: to, error: String((e && e.message) || e) }); }
   });
@@ -826,7 +834,7 @@ function accessDecision_(cfg, req, who, team) {
       'For certified copies of any document, write to the Society; copies are given on payment of the fees in the bye-laws (Section 32(2) of the MCS Act 1960).'
     : 'Dear ' + r.name + ',\n\nYour application no. ' + id + ' to see ' + accessText_(r) + ' was not approved' + (r.reason ? ' for this reason: ' + r.reason : '') + '.\n\n' +
       'As a member you may still inspect the Society’s records at the office under Section 32 of the MCS Act 1960. Please write to the Society to fix a time, or reply to this email.';
-  body += '\n\nRegards,\n' + (r.decidedByName || team.name) + ', ' + (r.decidedRole || team.role) + '\nSunshree Suntec Co-op. Housing Society Ltd.';
+  body += '\n\nRegards,\n' + signOff_(r.decidedByName, r.decidedRole || team.role, team) + '\nSunshree Suntec Co-op. Housing Society Ltd.';
   sendMail_(cfg, { to: r.email, cc: society, replyTo: society, name: 'Sunshree Suntec CHS',
     subject: 'Sunshree Suntec: your application to view the Society’s accounts is ' + (r.status === 'approved' ? 'approved' : 'not approved') + ' (' + unit + ')', body: body });
   var out = { emailed: true, to: r.email, cc: society };
@@ -879,7 +887,7 @@ function claimDecision_(cfg, req, who, team) {
     : c.status === 'rejected'
       ? 'We could not match your payment of Rs ' + Number(c.amount).toLocaleString('en-IN') + ' on ' + fmtDay_(c.date) + ' with the Society’s bank account' + (c.decisionNote ? ': ' + c.decisionNote : '.') + '\nIf you have paid, please reply to this email with the bank’s transaction slip or statement.'
       : 'Please add more details to your payment of Rs ' + Number(c.amount).toLocaleString('en-IN') + ' on ' + fmtDay_(c.date) + (c.decisionNote ? ': ' + c.decisionNote : '.') + '\nOpen your page (My account → Payments reported) to add them.')
-    + '\n\nRegards,\n' + (c.decidedByName || team.name) + ', ' + (c.decidedRole || team.role) + '\nSunshree Suntec Co-op. Housing Society Ltd.';
+    + '\n\nRegards,\n' + signOff_(c.decidedByName, c.decidedRole || team.role, team) + '\nSunshree Suntec Co-op. Housing Society Ltd.';
   sendMail_(cfg, { to: c.email, cc: society, replyTo: society, name: 'Sunshree Suntec CHS', subject: subject, body: body });
   var out = { emailed: true, to: c.email };
   props.setProperty(key, JSON.stringify(out));

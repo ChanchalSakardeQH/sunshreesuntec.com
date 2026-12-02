@@ -277,8 +277,9 @@ const SOURCE_TAG = { tally: 'Tally', archive: 'Old receipt', audit: 'Audit', dif
  */
 export function ledgerEntries(b, data, { fold = false } = {}) {
   const made = secs(b.createdAt);
-  let list = (data.entries || []).filter((e) => e.date <= b.billDate
-    && (e.ref === b.id || !(made && secs(e.createdAt) && secs(e.createdAt) > made)));
+  // corrections made to this bill belong to it even when dated later (taken off after the bill date: dated that day)
+  let list = (data.entries || []).filter((e) => e.ref === b.id
+    || (e.date <= b.billDate && !(made && secs(e.createdAt) && secs(e.createdAt) > made)));
   if (fold && list.some((e) => e.kind === 'bill' && e.ref === b.id)) {
     list = list.filter((e) => !(e.kind === 'charge' && e.ref === b.id))
       .map((e) => (e.kind === 'bill' && e.ref === b.id ? { ...e, debit: r2(b.current), credit: 0 } : e));

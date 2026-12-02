@@ -1876,7 +1876,7 @@ const ACTION_TEXT = { approved: 'Approved', rejected: 'Rejected', removed: 'Acce
 const SITE_LINK = /^https?:$/.test(location.protocol) && !/androidplatform/.test(location.host) ? `${location.origin}/#member` : 'https://sunshreesuntec.com/#member';
 function notifyText(m, action) {
   const unit = memberUnitLabel(m.unit), first = (m.name || '').split(' ')[0] || 'Member';
-  const sign = `\n\nRegards,\n${me?.name || 'Managing Committee'}\nSunshree Suntec Co-op. Housing Society Ltd.`;
+  const sign = `\n\nRegards,\n${/@/.test(me?.name || '') || !me?.name ? 'Managing Committee' : me.name}\nSunshree Suntec Co-op. Housing Society Ltd.`;
   const why = m.reason ? `\nReason: ${m.reason}` : '';
   if (action === 'approved') {
     return { subject: `Sunshree Suntec: your access for ${unit} is approved`,
@@ -4025,7 +4025,7 @@ function renderStaffRequests() {
 function staffNotify(r, action) {
   const box = $('#staff-notice');
   const first = (r.name || '').split(' ')[0] || 'Sir / Madam';
-  const sign = `\n\nRegards,\n${me?.name || 'Managing Committee'}\nSunshree Suntec Co-op. Housing Society Ltd.`;
+  const sign = `\n\nRegards,\n${/@/.test(me?.name || '') || !me?.name ? 'Managing Committee' : me.name}\nSunshree Suntec Co-op. Housing Society Ltd.`;
   const link = SITE_LINK.replace('/#member', '/admin.html');
   const t = action === 'approved'
     ? { subject: `Sunshree Suntec: your access as ${r.role} is approved`, body: `Dear ${first},\n\nYour access to the Society’s accounts as ${r.role} has been approved${r.until ? ` until ${r.until}` : ''}. Open ${link} and sign in with ${r.email}.${r.agreement ? ' Please read and accept the staff agreement shown at your first sign-in.' : ''}${sign}` }

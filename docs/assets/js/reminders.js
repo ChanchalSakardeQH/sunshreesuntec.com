@@ -28,7 +28,9 @@ export const SITE_MEMBER_LINK = 'https://www.sunshreesuntec.com/#member';
 /** The message for one person. Missing details are replaced by sensible words rather than left blank. */
 export function fillReminder(tpl, p, sender) {
   const first = String(p.name || '').replace(/^(mr|mrs|ms|dr|shri|smt)\.?\s+/i, '').split(' ')[0] || 'Member';
-  const sign = `Regards,\n${sender?.name || 'Managing Committee'}${sender?.role ? `, ${sender.role}` : ''}\nManaging Committee, Sunshree Suntec Co-op. Housing Society Ltd.`;
+  // 3.40.1: never an email address in the sign-off (an account without a name shows only the office)
+  const nm = /@/.test(sender?.name || '') ? '' : String(sender?.name || '').trim();
+  const sign = `Regards,\n${[nm, sender?.role].filter(Boolean).join(', ') || 'Managing Committee'}\nManaging Committee, Sunshree Suntec Co-op. Housing Society Ltd.`;
   const vals = { name: first, fullname: p.name || 'Member', unit: p.unitLabel || p.unit || 'your unit', email: p.email || 'your email address',
     mobile: p.mobile ? `+91 ${p.mobile}` : 'your mobile number', link: SITE_MEMBER_LINK, sign };
   const fill = (t) => String(t || '').replace(/\{(name|fullname|unit|email|mobile|link|sign)\}/g, (_, k) => vals[k]);

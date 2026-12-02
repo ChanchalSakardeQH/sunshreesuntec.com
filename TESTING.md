@@ -203,6 +203,11 @@ Tick each line. If anything differs from **Expected**, note the step and send a 
 | 1 | Bills → Charges to recover → Deemed Conveyance Legal Fee → ₹6,500 for all → on the bills of next month | Listed as waiting; next month's bills have the line |
 | 2 | Legal Notice & Recovery Expenses → the units of a notice at ₹350 → debit now | Ledger entries; balances up by ₹350 |
 
+### Sender in member emails (3.40.1)
+| # | Do | Expected |
+|---|---|---|
+| 1 | Members → reminders → email one test member from the Society's account | Footer: “Sent by the Treasurer for the Managing Committee of Sunshree Suntec CHS…”, no personal email |
+
 ### Signed agreements (3.40)
 | # | Do | Expected |
 |---|---|---|

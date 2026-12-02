@@ -72,6 +72,8 @@ A small Google Apps Script, installed once in the Society's account, puts the fi
 
 ## Updating the script later
 
+**3.40.1 – version 19:** emails to members no longer show the sender's personal email address (footer: “Sent by the Treasurer for the Managing Committee…”). Update as usual.
+
 **3.40 – version 18 (needed for the agreements archive):** action `agreementsArchive` — the committee's signed agreements archive (.zip) is saved in *Agreements archive* in the records folder and emailed to the Society's address (the script owner's) with the zip attached. Paste the new Code.gs, then Deploy → Manage deployments → Edit → New version → Deploy.
 
 **3.39:** no change to the script.
