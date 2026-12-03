@@ -541,7 +541,7 @@ async function loadInterestInfo() {
   // Interest on past arrears worked out for this unit (full access only).
   if ((profile.access || 'full') !== 'full') { $('#ii-mine').innerHTML = ''; return; }
   const snap = await F.getDocs(F.query(F.collection(db, 'billAdjustments'), F.where('unitId', '==', profile.unit))).catch(() => ({ docs: [] }));
-  const adj = snap.docs.map((d) => d.data()).filter((a) => a.status !== 'cancelled').sort((a, b) => String(b.month).localeCompare(String(a.month)));
+  const adj = snap.docs.map((d) => d.data()).filter((a) => a.code === 'interest' && !['cancelled', 'reversed'].includes(a.status)).sort((a, b) => String(b.month).localeCompare(String(a.month)));
   $('#ii-mine').innerHTML = adj.map((a) => `<details class="ii-calc"><summary><strong>₹ ${fmt(a.amount)}</strong> interest on arrears ${monthLabel(a.fromMonth)} to ${monthLabel(a.toMonth)} (${esc(a.runNo)}), ${a.status === 'billed' ? `charged on bill ${esc(a.billNo || '')}` : `to be charged on the ${monthLabel(a.month)} bill`}</summary>
       <p class="small-note">${esc(a.detail)}</p>
       <div class="table-scroll"><table><thead><tr><th>Month</th><th class="num">Dues outstanding at the start of the month (₹)</th><th>Rate</th><th class="num">Interest (₹)</th></tr></thead><tbody>

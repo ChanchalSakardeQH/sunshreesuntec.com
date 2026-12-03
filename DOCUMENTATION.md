@@ -482,10 +482,13 @@ Documents are stored as links (e.g. Google Drive), because file uploads would ne
 - **Interest on past arrears:** `pastInterest(entries, settings, { fromMonth, toMonth, skip })`.
   - **Method:** month by month, on the ledger balance at the start of the month less interest billed before (bill entries carry their bill's interest), split by days when rates change mid-month.
   - **Ledger:** `loadMergedLedgers` (Tally history + live; the 2011–18 section only if the start is before April 2018).
-  - **Skipped:** months whose bill had interest, and months already in a non-cancelled `billAdjustments.months`.
+  - **Skipped:** months whose bill had interest, and months already in a `billAdjustments.months` that is not cancelled or reversed.
+  - **Start (3.41):** *Interest from* buttons: *April 2017* (accounts 2011-12 to 2016-17 audited; the Society's choice) or the first rate period. Months before the start are not charged; the balance unpaid at the start (all older arrears) carries interest from then on.
+  - **On bills already issued (3.41):** if *Add to the bills of* ≤ `lastBilledMonth`, `addPastInterestToIssued` creates the run (`onIssuedBills: true`, `reason`) and for each unit calls `addChargeToBill` (accounts.js): one transaction revising the bill (line + detail, `current`, `total`, `revisions[]` with a positive amount), adding a `billAdjustments` entry `status: 'billed'` with `addedToIssuedBill`, a ledger debit `kind: 'charge'`, `code: 'interest'`, `ref` = bill id (dated the bill date, or today once past), the unit balance, public dues and the trail (`bill.add`). Refused while bills of that month carry `billed` interest from a run.
+  - **Take off the bills (3.41):** `takeOffPiRun` reverses each `billed` entry of the run with `reverseBilledCharge` (line reduced, the run text removed from the detail, revision with a negative amount, ledger credit), cancels any `pending` ones and marks the run `status: 'reversed'` (`reversedAt`, `reversedBy`, `reversedByName`, `reason`).
 - **Records:**
   - `interestRuns/<id>` `{ no: INT/<FY>/<nnn>, fromMonth, toMonth, billMonth, periods, units, total, status }`;
-  - `billAdjustments/<id>` `{ runId, runNo, unitId, unit, month, code: 'interest', amount, detail, byRate, months[{ month, base, rate, text, amount }], status: pending|billed|cancelled, billId?, billNo? }`.
+  - `billAdjustments/<id>` `{ runId, runNo, unitId, unit, month, code: 'interest', amount, detail, byRate, months[{ month, base, rate, text, amount }], status: pending|billed|cancelled|reversed, billId?, billNo? }`; runs `status: pending|cancelled|reversed`.
   - Bill generation (screen: `generateMonth` → `loadPendingAdjustments`; automatic: `scripts/generate-bills.mjs`) passes them to `computeBill` as extras and marks them billed in the same transaction.
 - **References:** `public/site.interestRefs = [{ id, name, mime, title, addedOn }]`, files in Drive `Reference documents/Interest on arrears` (script `upload` `kind: reference`, committee); opened by members and staff through the script with `referenceId` (only listed files).
 - **The Society's rates:**

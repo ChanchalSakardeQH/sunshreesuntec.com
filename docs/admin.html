@@ -142,6 +142,10 @@
             <label>Leave out amounts below (₹)<input type="number" name="min" min="0" step="1" value="10"></label>
             <label>Units<select name="block"></select></label>
           </div>
+          <div class="pi-presets"><span class="muted">Interest from:</span>
+            <button class="btn btn-small" type="button" data-pi-from="2017-04">April 2017 — after the audited years 2011-12 to 2016-17</button>
+            <button class="btn btn-small" type="button" data-pi-from="first">The first rate period</button></div>
+          <p class="muted small-note">Months before the “from” month are not charged; the dues still unpaid at its start (including older arrears) are charged from then on. If the bills of “Add to the bills of” are already made, the interest is added to them as revised bills — take any earlier calculation off those bills first (below).</p>
           <p class="muted small-note" id="pi-rates"></p>
           <p class="form-msg" role="alert"></p>
           <div class="form-actions"><button class="btn btn-primary" type="submit">Work it out</button><span class="muted" id="pi-progress"></span></div>
@@ -1833,7 +1837,7 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form>
     </section>
-    <p class="muted mt" id="version-note">Software version 3.40.1</p>
+    <p class="muted mt" id="version-note">Software version 3.41.0</p>
   </main>
 
   <script src="assets/js/startcheck.js"></script>

@@ -479,3 +479,4 @@ fieldset.lib-guide { border: 1px solid var(--line); border-radius: 8px; padding:
 .ma-conv { border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem 1rem; margin: .8rem 0; background: var(--surface); }
 .ma-conv legend { font-weight: 700; padding: 0 .3rem; }
 .ma-conv .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .75rem 1rem; }
+.pi-presets { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .5rem 0; }

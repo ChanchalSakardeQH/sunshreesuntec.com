@@ -13,7 +13,7 @@ import {
   loadLiftExpenses, addLiftExpense, deleteLiftExpense, unitsServedBy, saveUnitMeasurements, addUnit, publicDuesNeedMasking,
   loadAllLedgers, fyStatement, fyBills, fyPayments, closeFinancialYear, reopenFinancialYear,
   importTallyHistory, mergeLedger, loadHistory, loadMergedLedgers, TAKEOVER_DATE,
-  suggestMapping, historiesFromExport, saveTallyArchive, loadTallyArchive, fixBalanceToLedger
+  suggestMapping, historiesFromExport, saveTallyArchive, loadTallyArchive, fixBalanceToLedger, addChargeToBill
 } from './accounts.js';
 import {
   listArchive, uploadArchiveDoc, openArchiveDoc, archiveBlob, deleteArchiveDoc, ARCHIVE_CATEGORIES,
@@ -809,7 +809,7 @@ async function calcPastInterest(e) {
       const covered = {};
       adjSnap.docs.forEach((d) => {
         const a = d.data();
-        if (a.status === 'cancelled') return;
+        if (a.status === 'cancelled' || a.status === 'reversed') return; // 3.41: taken off the bills: not covered any more
         for (const m of a.months || []) (covered[a.unitId] ??= new Set()).add(m.month);
       });
       const rows = [], periods = interestPeriodsOf(billing);
@@ -849,7 +849,7 @@ function renderPi() {
       <td><button class="btn btn-small" type="button" data-pi-months="${i}" aria-expanded="false">Months</button></td></tr>`).join('')
     || '<tr><td colspan="8" class="empty">No unit had overdue dues in these months (or the interest is below the minimum).</td></tr>';
   $('#pi-add').hidden = !rows.length;
-  $('#pi-add').textContent = `Add ₹ ${fmt(total)} to the ${monthLabel(piResult.billMonth)} bills`;
+  $('#pi-add').textContent = piResult.billMonth <= (lastBilled() || '') ? `Add ₹ ${fmt(total)} to the ${monthLabel(piResult.billMonth)} bills already issued (revised bills)` : `Add ₹ ${fmt(total)} to the ${monthLabel(piResult.billMonth)} bills`;
 }
 
 function piCsv(months) {
@@ -863,7 +863,7 @@ function piCsv(months) {
 
 async function addPastInterest(btn) {
   const { rows, from, to, billMonth } = piResult;
-  if (billMonth <= (lastBilled() || '')) return alert(`Bills for ${monthLabel(billMonth)} are already made. Choose a later month.`);
+  if (billMonth <= (lastBilled() || '')) return addPastInterestToIssued(btn);
   const total = rows.reduce((t, r) => t + r.total, 0);
   if (!confirm(`Add ₹ ${fmt(total)} interest on arrears to ${rows.length} units’ bills for ${monthLabel(billMonth)}?\n\nIt is charged when that month’s bills are made, and can be cancelled until then. Members see the calculation for their unit.`)) return;
   const { F, db } = fb;
@@ -902,17 +902,103 @@ async function addPastInterest(btn) {
   });
 }
 
+/**
+ * 3.41: the calculation added to bills already issued (e.g. interest recalculated from April 2017 replacing an earlier
+ * calculation): each unit's bill of that month is revised in place. Earlier interest on those bills must be taken off first.
+ */
+async function addPastInterestToIssued(btn) {
+  const { rows, from, to, billMonth } = piResult;
+  const { F, db } = fb;
+  const [billSnap, adjSnap] = await Promise.all([
+    F.getDocs(F.query(F.collection(db, 'bills'), F.where('month', '==', billMonth))),
+    F.getDocs(F.query(F.collection(db, 'billAdjustments'), F.where('month', '==', billMonth)))]);
+  const bills = new Map(billSnap.docs.map((d) => [d.data().unitId, { id: d.id, ...d.data() }]));
+  const still = adjSnap.docs.map((d) => d.data()).filter((a) => a.code === 'interest' && a.status === 'billed' && a.runId);
+  if (still.length) return alert(`The ${monthLabel(billMonth)} bills still carry interest from ${[...new Set(still.map((a) => a.runNo))].join(', ')} (${still.length} units).\n\nTake it off those bills first: Past calculations → “Take off the bills…”.`);
+  const go = rows.filter((r) => bills.has(r.u.id)), missing = rows.filter((r) => !bills.has(r.u.id));
+  const total = go.reduce((t, r) => t + r.total, 0);
+  const why = prompt(`Add ₹ ${fmt(total)} interest on arrears ${monthLabel(from)} to ${monthLabel(to)} to ${go.length} bills of ${monthLabel(billMonth)} that are already issued?${missing.length ? `\n(${missing.length} units have no ${monthLabel(billMonth)} bill and are left out: ${missing.map((r) => r.u.unit).join(', ')})` : ''}\n\nEach bill is revised (its total changes) and the unit's account is debited. Reason (kept on each bill and in the ledger):`,
+    `Interest recalculated from ${monthLabel(from)} (accounts up to 2016-17 audited)`);
+  if (why === null) return;
+  const reason = why.trim() || `Interest recalculated from ${monthLabel(from)}`;
+  await busy(btn, async () => {
+    try {
+      const fy = fyOfMonth(billMonth), runRef = F.doc(F.collection(db, 'interestRuns'));
+      const no = await F.runTransaction(db, async (tx) => {
+        const cRef = F.doc(db, 'counters', `interest-${fy}`), c = await tx.get(cRef);
+        const n = c.exists() ? Number(c.data().next) || 1 : 1;
+        tx.set(cRef, { next: n + 1 });
+        return `INT/${fy}/${String(n).padStart(3, '0')}`;
+      });
+      const batch = F.writeBatch(db);
+      batch.set(runRef, { no, fromMonth: from, toMonth: to, billMonth, periods: piResult.periods, units: go.length, total, status: 'pending', onIssuedBills: true, reason,
+        createdAt: F.serverTimestamp(), createdBy: uid, createdByName: me?.name || '' });
+      auditIn(batch, fb, { action: 'interest.run', count: go.length, amount: total, refNo: no, refs: { interestRun: runRef.id }, units: go.map((r) => r.u.id), reason,
+        detail: `${no}: interest on arrears ${monthLabel(from)} to ${monthLabel(to)}, added to the ${monthLabel(billMonth)} bills already issued` });
+      await batch.commit();
+      const p = $('#pi-progress'), done = [], failed = [];
+      for (const r of go) {
+        p.textContent = `Revising bill ${done.length + failed.length + 1} of ${go.length} (${r.u.unit})…`;
+        try {
+          await addChargeToBill(fb, bills.get(r.u.id).id, { runId: runRef.id, runNo: no, code: 'interest', amount: r.total, detail: piDetail(r, no),
+            byRate: Object.fromEntries(Object.entries(r.byRate).map(([k, v]) => [String(k), v])), months: r.months, fromMonth: from, toMonth: to }, reason, me?.name || '');
+          done.push(r.u.unit);
+        } catch (err) { failed.push(`${r.u.unit}: ${errorText(err)}`); }
+      }
+      p.textContent = '';
+      const m = $('#pi-runs-msg'); m.className = failed.length ? 'form-msg' : 'form-msg ok';
+      m.textContent = `${no}: ₹ ${fmt(total)} added to ${done.length} ${monthLabel(billMonth)} bills (revised).${failed.length ? ` Not done: ${failed.join('; ')}.` : ''}${missing.length ? ` No bill: ${missing.map((r) => r.u.unit).join(', ')}.` : ''} Reprint them from Bills (Print for posting).`;
+      $('#pi-result').hidden = true; piResult = null;
+      units = await loadUnits(fb);
+      await renderPiRuns();
+    } catch (err) { alert(errorText(err)); }
+  });
+}
+
+/** 3.41: an earlier calculation taken off the bills it was charged on (each bill revised, the account credited). */
+async function takeOffPiRun(id, btn) {
+  const { F, db } = fb;
+  const run = (await F.getDoc(F.doc(db, 'interestRuns', id))).data();
+  const snap = await F.getDocs(F.query(F.collection(db, 'billAdjustments'), F.where('runId', '==', id)));
+  const billed = snap.docs.filter((d) => d.data().status === 'billed');
+  const total = billed.reduce((t, d) => t + (Number(d.data().amount) || 0), 0);
+  const why = prompt(`Take ${run.no} (interest on arrears ${monthLabel(run.fromMonth)} to ${monthLabel(run.toMonth)}) off the ${billed.length} bills it was charged on?\n\n₹ ${fmt(total)} in all: each bill is revised and the unit's account credited. Then work out the new calculation and add it to the same bills.\n\nReason (kept on each bill and in the ledger):`,
+    'Interest recalculated from April 2017 (accounts up to 2016-17 audited)');
+  if (why === null) return;
+  const reason = why.trim() || 'Interest recalculated';
+  await busy(btn, async () => {
+    const done = [], failed = [];
+    for (const d of billed) {
+      $('#pi-runs-msg').className = 'form-msg'; $('#pi-runs-msg').textContent = `Taking off ${done.length + failed.length + 1} of ${billed.length} (${d.data().unit})…`;
+      try { await reverseBilledCharge(fb, d.id, reason, me?.name || ''); done.push(d.data().unit); } catch (err) { failed.push(`${d.data().unit}: ${errorText(err)}`); }
+    }
+    const pending = snap.docs.filter((d) => d.data().status === 'pending');
+    if (pending.length) {
+      const batch = F.writeBatch(db);
+      pending.forEach((d) => batch.update(d.ref, { status: 'cancelled', cancelledAt: F.serverTimestamp(), cancelledBy: uid }));
+      await batch.commit();
+    }
+    if (!failed.length) await F.updateDoc(F.doc(db, 'interestRuns', id), { status: 'reversed', reversedAt: F.serverTimestamp(), reversedBy: uid, reversedByName: me?.name || '', reason }).catch((err) => console.warn('run', err));
+    const m = $('#pi-runs-msg'); m.className = failed.length ? 'form-msg' : 'form-msg ok';
+    m.textContent = `${run.no}: taken off ${done.length} bills (₹ ${fmt(total)}).${failed.length ? ` Not done: ${failed.join('; ')}.` : ' Now work out the new calculation above and add it to the same bills.'}`;
+    units = await loadUnits(fb);
+    await renderPiRuns();
+  });
+}
+
 async function renderPiRuns() {
   const { F, db } = fb;
   const [runs, adj] = await Promise.all([F.getDocs(F.collection(db, 'interestRuns')).catch(() => ({ docs: [] })), F.getDocs(F.collection(db, 'billAdjustments')).catch(() => ({ docs: [] }))]);
   const byRun = {};
-  adj.docs.forEach((d) => { const a = d.data(); (byRun[a.runId] ??= { pending: 0, billed: 0, cancelled: 0 })[a.status] = ((byRun[a.runId] ??= { pending: 0, billed: 0, cancelled: 0 })[a.status] || 0) + 1; });
+  adj.docs.forEach((d) => { const a = d.data(); (byRun[a.runId] ??= { pending: 0, billed: 0, cancelled: 0, reversed: 0 })[a.status] = ((byRun[a.runId] ??= { pending: 0, billed: 0, cancelled: 0, reversed: 0 })[a.status] || 0) + 1; });
   const list = runs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.no).localeCompare(String(a.no)));
   $('#pi-runs').innerHTML = list.map((r) => {
     const c = byRun[r.id] || {};
-    const st = r.status === 'cancelled' ? 'Cancelled' : c.billed && !c.pending ? 'Billed' : c.billed ? `Billed ${c.billed}, waiting ${c.pending}` : `Waiting for the ${monthLabel(r.billMonth)} bills`;
+    const st = r.status === 'cancelled' ? 'Cancelled' : r.status === 'reversed' || (c.reversed && !c.billed && !c.pending) ? `Taken off the bills${r.reason ? ` (${r.reason})` : ''}`
+      : c.billed && !c.pending ? `Billed${r.onIssuedBills ? ' (added to issued bills)' : ''}${c.reversed ? `, ${c.reversed} taken off` : ''}` : c.billed ? `Billed ${c.billed}, waiting ${c.pending}` : `Waiting for the ${monthLabel(r.billMonth)} bills`;
     return `<tr><td>${esc(r.no)}</td><td>${monthLabel(r.fromMonth)} to ${monthLabel(r.toMonth)}</td><td>${monthLabel(r.billMonth)}</td><td class="num">${r.units}</td><td class="num">${fmt(r.total)}</td>
-      <td>${esc(st)}</td><td>${r.status !== 'cancelled' && c.pending ? `<button class="btn btn-small" type="button" data-pi-cancel="${esc(r.id)}">Cancel what isn’t billed</button>` : ''}</td></tr>`;
+      <td>${esc(st)}</td><td><div class="row-actions">${r.status !== 'cancelled' && c.pending ? `<button class="btn btn-small" type="button" data-pi-cancel="${esc(r.id)}">Cancel what isn’t billed</button>` : ''}
+      ${c.billed ? `<button class="btn btn-small" type="button" data-pi-takeoff="${esc(r.id)}">Take off the bills…</button>` : ''}</div></td></tr>`;
   }).join('') || '<tr><td colspan="7" class="empty">None yet.</td></tr>';
 }
 
@@ -939,7 +1025,16 @@ function wirePastInterest() {
   $('#pi-add').addEventListener('click', (e) => addPastInterest(e.currentTarget));
   $('#pi-csv').addEventListener('click', () => saveBlob(new Blob([piCsv(false)], { type: 'text/csv' }), `Interest on arrears ${piResult.from} to ${piResult.to}.csv`));
   $('#pi-csv-months').addEventListener('click', () => saveBlob(new Blob([piCsv(true)], { type: 'text/csv' }), `Interest on arrears ${piResult.from} to ${piResult.to} by month.csv`));
-  $('#pi-runs').addEventListener('click', (e) => { const b = e.target.closest('[data-pi-cancel]'); if (b) cancelPiRun(b.dataset.piCancel, b); });
+  $('#pi-runs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pi-cancel]'); if (b) cancelPiRun(b.dataset.piCancel, b);
+    const t = e.target.closest('[data-pi-takeoff]'); if (t) takeOffPiRun(t.dataset.piTakeoff, t).catch((err) => alert(errorText(err)));
+  });
+  // 3.41: start the calculation after the audited years, or at the first rate period
+  $$('[data-pi-from]').forEach((b) => b.addEventListener('click', () => {
+    const first = interestPeriodsOf(billing).find((p) => p.rate > 0);
+    $('#pi-form').from.value = b.dataset.piFrom === 'first' ? (first ? (first.from.endsWith('-01') ? first.from.slice(0, 7) : nextMonth(first.from.slice(0, 7))) : '') : b.dataset.piFrom;
+    $('#pi-result').hidden = true; piResult = null;
+  }));
   $('#pi-rows').addEventListener('click', (e) => {
     const b = e.target.closest('[data-pi-months]');
     if (!b) return;

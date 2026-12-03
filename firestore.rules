@@ -413,7 +413,9 @@ service cloud.firestore {
       allow read: if perm('view');
       allow create: if isCommittee() && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
         && request.resource.data.status == 'pending';
-      allow update: if isCommittee() && changes().hasOnly(['status', 'cancelledAt', 'cancelledBy']) && request.resource.data.status == 'cancelled';
+      allow update: if isCommittee() && ((changes().hasOnly(['status', 'cancelledAt', 'cancelledBy']) && request.resource.data.status == 'cancelled')
+        // 3.41: a calculation taken off the bills it was charged on (to be replaced by a new one)
+        || (changes().hasOnly(['status', 'reversedAt', 'reversedBy', 'reversedByName', 'reason']) && request.resource.data.status == 'reversed'));
       allow delete: if false;
     }
     match /billAdjustments/{id} {
@@ -426,9 +428,16 @@ service cloud.firestore {
                 && request.resource.data.detail is string && request.resource.data.detail.size() > 0 && request.resource.data.detail.size() <= 200))
         && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 1000000
         && request.resource.data.unitId is string && request.resource.data.month is string
-        && request.resource.data.month > get(/databases/$(database)/documents/settings/billing).data.get('lastBilledMonth', '');
+        && request.resource.data.month > get(/databases/$(database)/documents/settings/billing).data.get('lastBilledMonth', '')
+        // 3.41: interest recalculated and added to a bill already issued (committee), in the same commit as the bill's revision
+        || (isCommittee() && request.resource.data.status == 'billed' && request.resource.data.code == 'interest'
+            && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 1000000
+            && request.resource.data.billId is string
+            && getAfter(/databases/$(database)/documents/bills/$(request.resource.data.billId)).data.get('revisions', []).size()
+               == get(/databases/$(database)/documents/bills/$(request.resource.data.billId)).data.get('revisions', []).size() + 1
+            && request.resource.data.unitId == get(/databases/$(database)/documents/bills/$(request.resource.data.billId)).data.unitId);
       // 3.31: a charge already on a bill taken off it again (committee): marked reversed.
-      allow update: if (resource.data.status == 'billed' && isCommittee() && resource.data.code != 'interest'
+      allow update: if (resource.data.status == 'billed' && isCommittee()
           && changes().hasOnly(['status', 'reversedAt', 'reversedBy', 'reversedByName', 'reason', 'correctionDate'])
           && request.resource.data.status == 'reversed')
         || resource.data.status == 'pending' && (

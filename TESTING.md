@@ -236,6 +236,17 @@ Tick each line. If anything differs from **Expected**, note the step and send a 
 | 4 | Sign in as a test owner | Not asked again |
 | 5 | After accepting, open the unit's Drive folder › Agreements | *Unit Tenant agreement vn – name – date.pdf* (script v17); email to the tenant, copy to the Society |
 
+### Interest on past arrears from April 2017 (3.41) — on the test copy
+| # | Do | Expected |
+|---|---|---|
+| 1 | Bills → Interest on past arrears → *April 2017 — after the audited years* | *From* = April 2017 |
+| 2 | To November 2026, *Add to the bills of* December 2026, Work out | Months from April 2017 only; button *… bills already issued (revised bills)* |
+| 3 | Click it while INT/2026-27/001 is still on the bills | Refused: take it off first |
+| 4 | Past calculations → INT/2026-27/001 → *Take off the bills…* | Each December bill's interest line back to the month's own; ledger *Correction to bill …* credit; run *Taken off the bills* |
+| 5 | Work out again and add | Bills revised; ledger *Addition to bill …*; new run *Billed (added to issued bills)* |
+| 6 | Bills → Print for posting (December 2026) | No *Revised bill* note (not sent before the correction); Annexure A from April 2017; the ledger page's closing balance = bill total |
+| 7 | Member page | *Interest on past arrears* shows only the new calculation |
+
 ### Display: themes and text size (3.37)
 | # | Do | Expected |
 |---|---|---|

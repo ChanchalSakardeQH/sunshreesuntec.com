@@ -6,22 +6,51 @@ Every change to how an amount is calculated is listed under **Billing rules** so
 
 ---
 
+## [3.41.0] – 2026-12-03 – Interest on past arrears from April 2017 (after the audited years)
+
+### Added
+- **Interest on past arrears → “Interest from”**: *April 2017 — after the audited years 2011-12 to 2016-17* and *The first rate period*. With April 2017, no interest is charged for months before it; from April 2017 interest is charged on the whole balance still unpaid (including the arrears of the audited years), at 18% p.a. up to 30/06/2026 and 12% p.a. from 01/07/2026.
+- **Past calculations → Take off the bills…** (committee): an earlier calculation already on issued bills (e.g. *INT/2026-27/001*, May 2013 to November 2026, on the December 2026 bills) is taken off each bill: the interest line is reduced by that calculation (the month's own interest stays), the calculation text removed, the bill revised, the unit's account credited (*Correction to bill …*) with the reason, and the calculation marked *Taken off the bills*.
+- **Adding a calculation to bills already issued:** when *Add to the bills of* is a month already billed, the button reads *Add ₹ … to the … bills already issued (revised bills)*. Each unit's bill of that month is revised in place: interest line and its text, this month's amount, total, a revision with the reason; the account debited (*Addition to bill …*). Refused while those bills still carry interest from another calculation (take it off first). Units without a bill that month are left out and named.
+- Activity trail: *Charge added to an issued bill* (`bill.add`).
+
+### Billing rules
+- Interest on past arrears may start at any month chosen by the committee; the Society's choice is **April 2017**, because the accounts of 2011-12 to 2016-17 are audited. Interest for months before April 2017 is not charged; the unpaid balance at 1 April 2017 (audited arrears included) carries interest from then on.
+- A calculation taken off the bills no longer counts as covering its months, so a new calculation can charge them again (once).
+
+Version 3.41.0 is ready: interest on past arrears can now start in April 2017. An old interest calculation can be taken off bills already issued, and the new one added to the same bills as revised bills. All the browser tests and the Drive script tests pass.
+
+**How the new calculation works:** from April 2017, interest is charged on the whole unpaid balance, including the arrears from the audited years. The rate is 18% up to 30/06/2026 and 12% from 01/07/2026. Nothing is charged for months before April 2017.
+
+### Changed
+- If the December 2026 bills were not yet sent when corrected (*Not sent before the correction*), they still print without the *Revised bill* note, and the ledger pages show the bill at its corrected amount.
+- Member page, *Interest on past arrears*: calculations taken off the bills are no longer shown.
+
+### Database rules
+- `interestRuns`: the committee may mark a calculation `reversed`. `billAdjustments`: interest already billed may be reversed by the committee; the committee may add a `billed` interest entry together with the revision of that bill.
+
+**To upload and use it:**
+
+1. **Upload** the 13 files in `sunshree-3.41.0-changed-files.zip`.
+2. **Publish `firestore.rules`** in Firebase. Without the new rules, taking interest off bills and adding it to issued bills will be refused. Code.gs is unchanged, so no redeploy is needed.
+3. **Take off the old calculation:** go to Bills → Interest on past arrears → Past calculations. On the INT/2026-27/001 row, click **Take off the bills…** and accept the reason. Each December bill keeps only its own month's interest. The ₹ amount taken off is credited to each unit's account, and the run shows "Taken off the bills".
+4. **Work out the new calculation:** click **April 2017 — after the audited years**. Set "To" to November 2026 and "Add to the bills of" to December 2026, then click **Work out**. Check a few units; the month list should start at April 2017.
+5. **Add it to the bills:** click **Add ₹ … to the December 2026 bills already issued (revised bills)**. Each bill and its ledger are updated, and the new calculation gets a number like INT/2026-27/002. If you click this before step 3, it is refused.
+6. **Reprint:** Bills → Print for posting. If "Not sent before the correction" is on for the December bills, they print without the "Revised bill" note. Annexure A then shows interest from April 2017, and the ledger page's closing balance matches the bill total.
+
+### Tested
+- New suite: preset; refusal while the earlier calculation is on the bills; take off INT/2026-27/001 (bill, ledger credit, run, trail); new calculation from April 2017 on the issued December bill (months from April 2017, bill revised, ledger debit, trail); printed bill with no revised note, Annexure A from April 2017, ledger closing equals the bill. All browser suites and the Drive script tests pass.
+
+---
+
 ## [3.40.1] – 2026-12-02 – No personal email address in emails to members
 
 ### Fixed
-- Reminder and invitation emails sent from the Society's account ended with *“Sent by ...@gmail.com (Treasurer) for the Managing Committee…”*: when the sender's admin record has no name, the Drive script used their sign-in email. The footer now names only the office: *“Sent by the Treasurer for the Managing Committee of Sunshree Suntec CHS. Reply to this email to reach the Society.”* Replies still go to the Society's address.
+- Reminder and invitation emails sent from the Society's account ended with *“Sent by ‹the sender’s sign-in email› (Treasurer) for the Managing Committee…”*: when the sender's admin record has no name, the Drive script used their sign-in email. The footer now names only the office: *“Sent by the Treasurer for the Managing Committee of Sunshree Suntec CHS. Reply to this email to reach the Society.”* Replies still go to the Society's address.
 - The sign-off of the emails about accounts-access applications and reported payments never shows an email address (name and office, or only the office).
 - On the website, the `{sign}` of reminder messages and the sign-off of approval / removal messages never use an email address either.
 - Drive script **v19** (needed for the footer fix: Deploy → Manage deployments → Edit → New version).
 - Ledger pages printed with a bill (3.35): a charge taken off the bill after its date (the correction is then dated that day) is now included, so the ledger's closing balance still equals the revised bill.
-
-removed your personal email from member emails; it's fixed in website 3.40.1 and the updated Google Drive script (version 19). Your admin record has no name saved, so the Drive script was falling back to your sign-in email. The footer now names only the office:
-
-> Sent by the Treasurer for the Managing Committee of Sunshree Suntec CHS. Reply to this email to reach the Society.
-
-Replies still go to [sunshreesuntec@gmail.com](mailto:sunshreesuntec@gmail.com). The emails sent when an application or a reported payment is decided never show an email address either. The website's own "Regards, …" sign-off at the end of a reminder message now does the same: it shows your name if one is saved, otherwise just "Treasurer".
-
-While testing I also found and fixed a problem in the ledger pages printed with a bill. If a charge was taken off a bill after its date, the ledger left that correction out, so its closing balance wouldn't match the revised bill. It's included now.
 
 ### Tested
 - Drive script: footer with the office only (197 checks; two backup-list checks made independent of today's date). Sign-off with an email-like, empty or real name. All browser suites pass.

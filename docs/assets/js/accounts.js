@@ -4,7 +4,7 @@
 import {
   computeBill, billNumber, billId, monthBounds, financialYear, receiptNumber, round, monthLabel, todayIST, LABEL,
   categoryIdFor, liftGroupFor, liftExpenseEndMonth, buildContext, prepareExtras, extrasForUnit, maskedDues,
-  fyBounds, longDate
+  fyBounds, longDate, PARTICULARS
 } from './billing-core.js';
 import { DEFAULT_BILLING, DEFAULT_SITE, OCTOBER_2026_BILL } from './defaults.js';
 import { auditIn, auditNow, diffFields } from './audit.js';
@@ -365,6 +365,52 @@ export async function reverseBilledCharge(fb, adjId, reason, byName) {
     patchPublic(tx, F, pubRef, pubSnap, { ...unit, balance: after });
     tx.update(adjRef, { status: 'reversed', reversedAt: F.serverTimestamp(), reversedBy: auth.currentUser.uid, reversedByName: byName || '', reason, correctionDate: date });
     return { billNo: bill.billNo, amount: amt };
+  });
+}
+
+/**
+ * 3.41: adds a charge (e.g. interest on past arrears recalculated) to a bill already issued (committee): the bill is
+ * revised in place (line, this month's charges, total, a revision record), the account debited on the bill date (or today
+ * once it has passed), and the adjustment saved as billed on that bill. The opposite of reverseBilledCharge.
+ * adj: { code, amount, detail, runId?, runNo?, months?, byRate?, fromMonth?, toMonth?, unit? }
+ */
+export async function addChargeToBill(fb, billIdArg, adj, reason, byName) {
+  const { F, db, auth } = fb;
+  const billRef = F.doc(db, 'bills', billIdArg), adjRef = F.doc(F.collection(db, 'billAdjustments')), pubRef = F.doc(db, 'private', 'dues');
+  return F.runTransaction(db, async (tx) => {
+    const [billSnap, pubSnap] = await Promise.all([tx.get(billRef), tx.get(pubRef)]);
+    if (!billSnap.exists()) throw new Error('There is no such bill.');
+    const bill = billSnap.data();
+    const unitRef = F.doc(db, 'units', bill.unitId), unitSnap = await tx.get(unitRef);
+    const unit = { id: bill.unitId, ...unitSnap.data() };
+    const amt = round(adj.amount);
+    if (!(amt > 0)) throw new Error('Nothing to add.');
+    const order = PARTICULARS.map(([c]) => c);
+    const lines = (bill.lines || []).map((l) => ({ ...l }));
+    const i = lines.findIndex((l) => l.code === adj.code);
+    if (i >= 0) {
+      lines[i].amount = round(lines[i].amount) + amt;
+      lines[i].detail = [lines[i].detail, adj.detail].filter(Boolean).join('; ');
+    } else {
+      lines.push({ code: adj.code, label: LABEL[adj.code] || adj.code, amount: amt, ...(adj.detail ? { detail: adj.detail } : {}) });
+      lines.sort((a, b) => (order.indexOf(a.code) + 1 || 99) - (order.indexOf(b.code) + 1 || 99));
+    }
+    const current = round(bill.current) + amt;
+    const today = todayIST(), date = bill.billDate > today ? bill.billDate : today;
+    tx.update(billRef, { lines, current, total: round(bill.arrears) + current, updatedAt: F.serverTimestamp(),
+      revisions: [...(bill.revisions || []), { on: today, by: auth.currentUser.uid, byName: byName || '', code: adj.code, amount: amt, detail: adj.detail || '', reason }] });
+    tx.set(adjRef, { ...adj, unitId: bill.unitId, unit: unit.unit || bill.unit, month: bill.month, amount: amt, status: 'billed', billId: billIdArg, billNo: bill.billNo,
+      billedAt: F.serverTimestamp(), addedToIssuedBill: true, reason, createdAt: F.serverTimestamp(), createdBy: auth.currentUser.uid });
+    tx.set(F.doc(F.collection(db, 'units', bill.unitId, 'ledger')), {
+      date, particulars: `Addition to bill ${bill.billNo}: ${LABEL[adj.code] || adj.code} ₹${amt} (${reason})`.slice(0, 240),
+      receipt: '', debit: amt, credit: 0, kind: 'charge', code: adj.code, ref: billIdArg, createdAt: F.serverTimestamp(), createdBy: auth.currentUser.uid
+    });
+    const after = round(unit.balance) + amt;
+    const auditId = auditIn(tx, fb, { action: 'bill.add', unitId: bill.unitId, unit: unit.unit, amount: amt, debit: amt, balanceBefore: round(unit.balance), balanceAfter: after,
+      refs: { bill: billIdArg, adjustment: adjRef.id }, refNo: bill.billNo, reason, detail: `${LABEL[adj.code] || adj.code}: ${adj.detail || ''} added to ${bill.billNo}` });
+    tx.update(unitRef, { balance: after, auditId, updatedAt: F.serverTimestamp() });
+    patchPublic(tx, F, pubRef, pubSnap, { ...unit, balance: after });
+    return { billNo: bill.billNo, amount: amt, adjId: adjRef.id };
   });
 }
 
